@@ -62,7 +62,7 @@ flowchart LR
 
 Rien n'est publié hors de `127.0.0.1`. Ordre de démarrage, sondes de santé, preuve et dépannage : [pile locale](docs/08-exploitation/pile-locale.md).
 
-Guides : [pile locale](docs/08-exploitation/pile-locale.md) · [bases de données locales](docs/03-donnees/base-de-donnees-locale.md) · [sauvegarde et restauration](docs/08-exploitation/sauvegarde-restauration-locale.md) · [dictionnaire de données](docs/03-donnees/dictionnaire-de-donnees.md) · [démarrage du binôme](docs/07-gestion/demarrage-binome.md).
+Guides : [guide d'exploitation](docs/08-exploitation/README.md) (une page par procédure) · [pile locale](docs/08-exploitation/pile-locale.md) · [bases de données locales](docs/03-donnees/base-de-donnees-locale.md) · [sauvegarde et restauration](docs/08-exploitation/sauvegarde-restauration-locale.md) · [dictionnaire de données](docs/03-donnees/dictionnaire-de-donnees.md) · [démarrage du binôme](docs/07-gestion/demarrage-binome.md).
 
 ## Structure
 

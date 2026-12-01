@@ -11,6 +11,6 @@
 | `05-cloud-aws/` | Blueprint AWS, matrice d'accès | M1, M4 |
 | `06-ia-mlops/` | Cadrage ML, évaluation, MLOps | M4 |
 | `07-gestion/` | Registre des demandes, risques, changements, coûts | M0 à M5 |
-| `08-exploitation/` | Diagnostic, restauration, retour de version | M4, M5 |
+| `08-exploitation/` | [Guide d'exploitation](08-exploitation/README.md) : déploiement, diagnostic, restauration, retour de version (une page par procédure) | M4, M5 |
 | `09-soutenance/` | Scénario, support | M6 |
 | `ia/` | Journal d'usage de l'IA | continu |
