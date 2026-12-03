@@ -1483,18 +1483,22 @@ def cmd_panne(args: argparse.Namespace) -> int:
 
 # --------------------------------------------------------------------------- parcours de bout en bout (CLD-13)
 def cmd_parcours(args: argparse.Namespace) -> int:
-    """Rejoue le parcours nominal (donnée brute, entrepôt, API, tableau de bord) et les cas d'échec sur la pile locale."""
+    """Rejoue le parcours nominal (donnée brute, entrepôt, API, tableau de bord), le parcours de l'usager (CIT-07) et les cas d'échec sur la pile locale."""
+    import flux_complet
     import parcours
+    import parcours_usager
 
     require_env()
     require_docker()
+    cas = parcours_usager.tous_les_cas()
     ids = tuple(item.upper() for item in args.cas) or None
-    inconnus = [item for item in ids or () if item not in {cas[0] for cas in parcours.CAS}]
+    inconnus = [item for item in ids or () if item not in {c[0] for c in cas}]
     if inconnus:
-        raise DevError(f"Cas inconnu : {', '.join(inconnus)}. Cas possibles : {', '.join(cas[0] for cas in parcours.CAS)}.")
-    pile = parcours.Pile(parse_env(ENV_FILE.read_text(encoding="utf-8")))
-    print("Parcours de bout en bout sur la pile locale (la pile doit tourner : dev.py up).")
-    resultats = parcours.executer(pile, ids, afficher=lambda resultat: print(parcours.ligne(resultat), flush=True))
+        raise DevError(f"Cas inconnu : {', '.join(inconnus)}. Cas possibles : {', '.join(c[0] for c in cas)}.")
+    pile = flux_complet.Pile(parse_env(ENV_FILE.read_text(encoding="utf-8")))
+    print("Parcours de bout en bout sur la pile locale (la pile doit tourner : dev.py up). Les cas U1 à U4 envoient des mesures simulées et ouvrent Chromium ; "
+          "U5 arrête puis relance le service des alertes ; E3 arrête puis relance PostgreSQL.")
+    resultats = parcours.executer(pile, ids, afficher=lambda resultat: print(parcours.ligne(resultat), flush=True), cas=cas, chaines=parcours_usager.CHAINES)
     echecs = [resultat.cas for resultat in resultats if not resultat.ok]
     print(f"{len(resultats) - len(echecs)}/{len(resultats)} cas satisfaits." + (f" Échecs : {', '.join(echecs)}." if echecs else ""))
     return 1 if echecs else 0
@@ -1605,6 +1609,53 @@ def cmd_front_dev(args: argparse.Namespace) -> int:
     print(f"Front-end : http://localhost:5173  (Ctrl+C pour arrêter ; l'API doit tourner : api-run, sur le port {API_PORT})")
     try:
         return subprocess.run([npm, "run", "dev"], cwd=FRONTEND_DIR, env=environment, check=False).returncode
+    except KeyboardInterrupt:
+        return 0
+
+
+CITIZEN_DIR = ROOT / "citizen"
+CITIZEN_PORT = 5174
+CITIZEN_ACTIONS = ("dev", "apercu", "build", "test", "captures", "delai", "cors", "manuel")
+
+
+def cmd_citoyen(args: argparse.Namespace) -> int:
+    """Application citoyenne (CIT-04) : dev (Vite), apercu (version construite), build, test, captures sur écran de téléphone."""
+    npm = shutil.which("npm")
+    if npm is None:
+        raise DevError("npm est absent (Node.js 22 ou plus). Voir docs/08-exploitation/poste-de-travail.md.")
+    if not (CITIZEN_DIR / "node_modules").is_dir():
+        code = subprocess.run([npm, "ci"], cwd=CITIZEN_DIR, check=False).returncode
+        if code:
+            return code
+    scripts = {"dev": ["run", "dev"], "apercu": ["run", "preview"], "build": ["run", "build"], "test": ["test"], "captures": ["run", "captures"], "cors": ["run", "cors"]}
+    if args.action in ("apercu", "captures", "delai"):
+        code = subprocess.run([npm, "run", "build"], cwd=CITIZEN_DIR, check=False).returncode
+        if code:
+            return code
+    if args.action == "manuel":  # CIT-07 : essai humain (vous créez et refermez des alertes simulées), scripts/dev/citoyen_manuel.py
+        import citoyen_manuel
+
+        try:
+            return citoyen_manuel.executer()
+        except citoyen_manuel.Echec as error:
+            raise DevError(str(error)) from error
+    if args.action == "delai":  # CIT-05 : délai d'apparition d'une alerte, pile réelle et vrai navigateur (scripts/dev/citoyen_delai.py)
+        import citoyen_delai
+
+        try:
+            return citoyen_delai.executer()
+        except citoyen_delai.Echec as error:
+            raise DevError(str(error)) from error
+    if args.action in ("dev", "apercu"):
+        print(f"Application citoyenne : http://127.0.0.1:{CITIZEN_PORT}  (Ctrl+C pour arrêter ; la passerelle doit tourner : dev.py up, port 8000)")
+    environnement = dict(os.environ)
+    if args.action == "cors" and ENV_FILE.exists():  # CIT-06 : les origines du `.env`, sinon celles de docker-compose.yml
+        valeurs = parse_env(ENV_FILE.read_text(encoding="utf-8"))
+        environnement.update({cle: valeurs[cle] for cle in ("CORS_PUBLIC_ORIGINS", "CORS_ALLOWED_ORIGINS", "GATEWAY_PORT") if valeurs.get(cle)})
+        if valeurs.get("GATEWAY_PORT"):
+            environnement.setdefault("GATEWAY", f"http://127.0.0.1:{valeurs['GATEWAY_PORT']}")
+    try:
+        return subprocess.run([npm, *scripts[args.action]], cwd=CITIZEN_DIR, env=environnement, check=False).returncode
     except KeyboardInterrupt:
         return 0
 
@@ -1845,6 +1896,8 @@ def build_parser() -> argparse.ArgumentParser:
     front = add("front-dev", cmd_front_dev, "lance le front-end (Vite) sur http://localhost:5173")
     front.add_argument("--stub", action="store_true", help="les appels /api passent par la maquette des prévisions (forecast-stub)")
     front.add_argument("--report-stub", action="store_true", help="les appels /api passent par la maquette des rapports (report-stub)")
+    citoyen = add("citoyen", cmd_citoyen, "application citoyenne (CIT-04) : dev, apercu, build, test, captures ; http://127.0.0.1:5174, la passerelle doit tourner")
+    citoyen.add_argument("action", choices=CITIZEN_ACTIONS, nargs="?", default="dev", help="dev : serveur de développement (défaut) ; apercu : version construite ; test ; captures : écrans de téléphone dans docs/Capture d'ecran ; delai : mesure du délai d'apparition d'une alerte (CIT-05) ; cors : CORS de l'espace public vu par un vrai navigateur (CIT-06)")
     stub = add("forecast-stub", cmd_forecast_stub, "lance la MAQUETTE de GET /api/v1/forecasts devant l'API (route non implémentée côté serveur)")
     stub.add_argument("--back-minutes", type=int, default=60, help="émission décalée avant la fin des données, pour avoir un observé à comparer (60)")
     reports = add("report-stub", cmd_report_stub, "lance la MAQUETTE de GET /api/v1/reports devant l'API (routes et robot absents côté serveur)")

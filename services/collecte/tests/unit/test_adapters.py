@@ -357,13 +357,26 @@ class SlowFactory:
     def __init__(self) -> None:
         self.release = threading.Event()
         self.started = threading.Event()
+        self.created = threading.Event()
         self.calls = 0
 
     def __call__(self, **config):
         self.calls += 1
         self.started.set()
         self.release.wait(timeout=30)
-        return FakeProducer(**config)
+        producer = FakeProducer(**config)
+        self.created.set()
+        return producer
+
+    def finish(self) -> None:
+        """Libère la création et attend qu'elle soit finie.
+
+        Un fil d'arrière-plan qui crée son producteur après la fin du test l'ajouterait à la
+        liste du test suivant (`FakeProducer.created`) et fausserait ses comptes, au hasard de
+        l'ordonnancement.
+        """
+        self.release.set()
+        assert self.created.wait(timeout=5), "la création suspendue ne s'est pas terminée"
 
 
 def test_a_creation_that_hangs_fails_the_publication_at_the_deadline_not_later():
@@ -375,7 +388,7 @@ def test_a_creation_that_hangs_fails_the_publication_at_the_deadline_not_later()
     with pytest.raises(PublishFailed, match="amorçage"):
         kafka.publish("iot.raw", "INT_01", b"{}")
     assert time.monotonic() - started < 2, "l'appelant n'attend pas la fin de la création"
-    factory.release.set()
+    factory.finish()
 
 
 def test_the_next_attempt_reuses_the_creation_in_progress_instead_of_starting_another():
@@ -434,7 +447,7 @@ def test_requests_arriving_during_a_creation_share_it_and_none_waits_longer_than
         thread.join()
     assert factory.calls == 1, "une seule tentative d'amorçage pour 20 requêtes"
     assert all(outcome.startswith("échec en 0.") for outcome in outcomes), outcomes
-    factory.release.set()
+    factory.finish()
 
 
 def test_a_failed_creation_is_forgotten_so_the_next_publication_tries_again():
