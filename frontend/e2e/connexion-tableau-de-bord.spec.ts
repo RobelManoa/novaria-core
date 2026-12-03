@@ -131,7 +131,7 @@ test("connexion puis tableau de bord, avec les valeurs de l'API", async ({ page 
 });
 
 test("une session refusée par le serveur renvoie à la connexion", async ({ page }) => {
-  await installFakeApi(page, { rejectToken: true });
+  const api = await installFakeApi(page, { rejectToken: true });
   await page.goto("/connexion");
   // La page est déjà sur /connexion avant de se connecter : l'URL ne prouve rien. On attend donc le refus du jeton
   // par le serveur (un 401 qui n'est pas celui de la connexion), puis on lit la session.
@@ -140,7 +140,13 @@ test("une session refusée par le serveur renvoie à la connexion", async ({ pag
   );
   await signIn(page);
   // La connexion réussit, mais le serveur refuse ensuite le jeton : on revient à la connexion, sans écran de données.
+  // On attend le refus du jeton par le serveur (réponse 401), puis la preuve que le jeton a bien été présenté : sans cela,
+  // l'URL est déjà « /connexion » et la session est vide *avant* la connexion, et la lecture de `sessionStorage` tombe entre
+  // l'enregistrement du jeton et son effacement (échec vu sur un poste lent de la CI).
   await refus;
+  await expect
+    .poll(() => api.calls.some((call) => call.authorization === `Bearer ${TOKEN}`))
+    .toBe(true);
   await expect(page).toHaveURL(/\/connexion/);
   await expect(page.getByRole("heading", { level: 1, name: "Connexion" })).toBeVisible();
   await expect
