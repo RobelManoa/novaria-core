@@ -133,19 +133,25 @@ test("connexion puis tableau de bord, avec les valeurs de l'API", async ({ page 
 test("une session refusée par le serveur renvoie à la connexion", async ({ page }) => {
   const api = await installFakeApi(page, { rejectToken: true });
   await page.goto("/connexion");
+  // La page est déjà sur /connexion avant de se connecter : l'URL ne prouve rien. On attend donc le refus du jeton
+  // par le serveur (un 401 qui n'est pas celui de la connexion), puis on lit la session.
+  const refus = page.waitForResponse(
+    (reponse) => reponse.status() === 401 && !reponse.url().includes("/auth/login"),
+  );
   await signIn(page);
   // La connexion réussit, mais le serveur refuse ensuite le jeton : on revient à la connexion, sans écran de données.
-  // On attend d'abord que le jeton ait été présenté (donc refusé) : sans cela, l'URL est déjà « /connexion » et la session
-  // est vide *avant* la connexion, et la lecture de `sessionStorage` tombe entre l'enregistrement du jeton et son effacement
-  // (échec vu sur un poste lent de la CI).
+  // On attend le refus du jeton par le serveur (réponse 401), puis la preuve que le jeton a bien été présenté : sans cela,
+  // l'URL est déjà « /connexion » et la session est vide *avant* la connexion, et la lecture de `sessionStorage` tombe entre
+  // l'enregistrement du jeton et son effacement (échec vu sur un poste lent de la CI).
+  await refus;
   await expect
     .poll(() => api.calls.some((call) => call.authorization === `Bearer ${TOKEN}`))
     .toBe(true);
+  await expect(page).toHaveURL(/\/connexion/);
+  await expect(page.getByRole("heading", { level: 1, name: "Connexion" })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => sessionStorage.getItem("novaria-session")))
     .toBeNull();
-  await expect(page).toHaveURL(/\/connexion/);
-  await expect(page.getByRole("heading", { level: 1, name: "Connexion" })).toBeVisible();
   // Aucune donnée n'est affichée : le serveur a refusé le jeton, toute lecture reçoit un 401.
   await expect(page.getByRole("region", { name: "Indicateurs clés" })).toHaveCount(0);
 });

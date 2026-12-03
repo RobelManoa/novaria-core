@@ -42,7 +42,7 @@ Les rôles sont **ordonnés** : `viewer` < `operator` < `admin`. Un rôle supér
 | **Routes publiques de l'application citoyenne** (CIT-02, [ADR-030](../01-architecture/adr/ADR-030-application-citoyenne-perimetre-et-acces.md)) | `GET /api/v1/public/congestion`, `GET /api/v1/public/alerts` | lire | lire | lire | lire |
 | Écriture sur ces routes, et tout autre chemin sous `/api/v1/public/` | `POST`, `PUT`, `PATCH`, `DELETE` ; `/api/v1/public/indicators`, `/signals`, `/users`… | refusé (405 ; 404) | refusé | refusé | refusé |
 | Profil du compte connecté | `/api/v1/auth/me` | — | lire | lire | lire |
-| Indicateurs, carrefours, tronçons, prévisions, rapports | `/api/v1/indicators`, `/intersections`, `/road-segments`, `/forecasts`, `/reports` | — | lire | lire | lire |
+| Indicateurs, carrefours, tronçons, prévisions, réseaux de vitesse et leur modèle, rapports | `/api/v1/indicators`, `/intersections`, `/road-segments`, `/forecasts`, `/speed-networks`, `/reports` | — | lire | lire | lire |
 | Alertes et flux temps réel | `/api/v1/alerts`, `/events/stream` | — | lire | lire, **acquitter, résoudre** | lire, acquitter, résoudre |
 | Règles d'alerte (seuils) | `/api/v1/alert-rules` | — | lire | lire | lire, **modifier** |
 | Feux et leurs commandes | `/api/v1/signals` | — | lire | lire, **commander** | lire, commander |
