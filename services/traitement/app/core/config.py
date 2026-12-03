@@ -25,7 +25,7 @@ class Settings(BaseSettings):
 
     service_name: str = "traitement"
     app_name: str = "Novaria Core : service traitement"
-    app_version: str = "0.1.0"
+    app_version: str = "1.0.0"
     environment: str = "local"
     git_sha: str = "dev"  # injecté au build : relie la version déployée à sa révision
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # --- Rapports automatiques (FE-06, IA-07) : dossier où le robot dépose les PDF et leurs
     # métadonnées, monté en lecture seule dans ce service. Non défini : la liste répond 503.
     reports_dir: str | None = Field(default=None, max_length=500)
+    # Dossier des modèles entraînés (IA-16) : un fichier `prevision-<réseau>-reseau.json` par
+    # réseau, monté en lecture seule.
+    models_dir: str | None = Field(default=None, max_length=500)
 
     # --- Sécurité applicative (BE-08) -----------------------------------------------------------
     # Origines de navigateur autorisées à lire les réponses (CORS), séparées par des virgules.

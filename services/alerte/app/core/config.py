@@ -26,7 +26,7 @@ class Settings(BaseSettings):
 
     service_name: str = "alerte"
     app_name: str = "Novaria Core : service alerte"
-    app_version: str = "0.1.0"
+    app_version: str = "1.0.0"
     environment: str = "local"
     git_sha: str = "dev"  # injecté au build : relie la version déployée à sa révision
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"

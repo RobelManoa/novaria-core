@@ -3,7 +3,7 @@
 Une ADR (Architecture Decision Record, fiche de décision d'architecture) consigne **une décision**, le **problème** qui l'impose, les **options** étudiées, le **choix** et ses **conséquences**. Ce dossier est la preuve de l'issue DOC-04 et la référence des arbitrages techniques de Novaria Core, socle d'UrbanHub.
 
 Responsables : Daddy Luciano et Manoa Robel (relecture croisée).
-Dernière mise à jour : 21/11/2026 (application citoyenne : ADR 030 ; exécution locale d'abord : ADR 023 à 028, relus contre le dépôt en DOC-11).
+Dernière mise à jour : 03/12/2026 (reprise de `main` dans `dev-citoyen`, GES-13 : application citoyenne, ADR 030 et 031 ; données d'entraînement, ADR 032 ; exécution locale d'abord, ADR 023 à 028, relus contre le dépôt en DOC-11).
 
 ## Comment lire
 
@@ -125,6 +125,7 @@ flowchart TB
 | [029](ADR-029-passerelle-et-authentification.md) | Passerelle d'API : le jeton et le rôle sont contrôlés avant tout service | Proposée | Non demandée |
 | [030](ADR-030-application-citoyenne-perimetre-et-acces.md) | Application citoyenne : un usager sans compte, en lecture seule, par des routes publiques à liste blanche | Proposée | À demander (C-08) |
 | [031](ADR-031-application-citoyenne-v2-mes-trajets.md) | Application citoyenne v2 : « mes trajets », une décision de départ, la tendance et la cause confirmée | Proposée | Sans objet |
+| [032](ADR-032-donnees-d-entrainement-et-reseau-extensible.md) | Données d'entraînement : campagnes du simulateur, METR-LA intégré en local, réseau extensible, modèles servis et expliqués | Proposée | Non demandée |
 
 Vocabulaire des statuts : **Acceptée** (décidée) · **Acceptée sous condition** (décidée, avec une porte de sortie datée) · **Proposée** (analysée, confirmation attendue) · **À décider** (décision ouverte) · **Remplacée par ADR-XXX**.
 
