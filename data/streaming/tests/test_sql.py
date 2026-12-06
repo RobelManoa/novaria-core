@@ -47,5 +47,38 @@ class Rendu(unittest.TestCase):
         self.assertIn("PRIMARY KEY (road_segment_id, window_start, window_size_s, run_id)", texte)  # écriture idempotente
 
 
+class ModeleDeFenetre(unittest.TestCase):
+    """Le fichier n'écrit qu'un modèle d'instruction ; `lire` le répète par taille de fenêtre (le SQL rendu est celui d'avant)."""
+
+    def test_le_fichier_brut_n_a_qu_un_modele_et_le_sql_lu_a_une_instruction_par_taille(self):
+        brut = FICHIER.read_text(encoding="utf-8")
+        self.assertEqual(brut.count("INSERT INTO agregats"), 1)
+        self.assertEqual(sql.lire(FICHIER).count("INSERT INTO agregats"), len(sql.FENETRES))
+
+    def test_chaque_taille_a_ses_trois_valeurs(self):
+        texte = sql.lire(FICHIER)
+        for minutes, secondes in sql.FENETRES:
+            with self.subTest(minutes=minutes):
+                self.assertEqual(texte.count(f"INTERVAL '{minutes}' MINUTE"), 3)  # début, fin, regroupement
+                self.assertIn(f"CAST({secondes} AS INT)", texte)
+                self.assertIn(f"* 60.0 / {secondes},", texte)
+        self.assertEqual(sql.FENETRES, ((1, 60), (5, 300)), "les deux tailles de l'ADR-011")
+
+    def test_aucune_valeur_de_modele_ne_reste(self):
+        self.assertNotIn("<<", sql.lire(FICHIER))
+        self.assertNotIn("DEBUT-FENETRE", sql.lire(FICHIER))
+
+    def test_un_fichier_sans_modele_ou_avec_deux_modeles_est_refuse(self):
+        with self.assertRaisesRegex(sql.ErreurSql, "0 trouvé"):
+            sql.developper("SELECT 1;")
+        double = "-- DEBUT-FENETRE\nx\n-- FIN-FENETRE\n" * 2
+        with self.assertRaisesRegex(sql.ErreurSql, "2 trouvé"):
+            sql.developper(double)
+
+    def test_une_valeur_de_modele_non_remplacee_est_refusee(self):
+        with self.assertRaisesRegex(sql.ErreurSql, "pas été remplacée"):
+            sql.developper("-- DEBUT-FENETRE\nx <<AUTRE>> <<MINUTES>>\n-- FIN-FENETRE\n")
+
+
 if __name__ == "__main__":
     unittest.main()

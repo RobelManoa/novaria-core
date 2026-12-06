@@ -84,41 +84,26 @@ CREATE TABLE agregats (
 -- Vitesse moyenne pondérée par le nombre de véhicules, comme dans le service de traitement ; absente (NULL) sans véhicule.
 EXECUTE STATEMENT SET
 BEGIN
+  -- Un seul modèle d'instruction, répété par `streaming/sql.py` pour chaque taille de fenêtre (FENETRES : 60 s et 300 s) : les deux
+  -- instructions ne diffèrent que par ces valeurs, et un modèle évite de les écrire (et de les corriger) deux fois.
+  -- DEBUT-FENETRE
   INSERT INTO agregats
   SELECT
     `data`.road_segment_id,
-    TUMBLE_START(`time`, INTERVAL '1' MINUTE),
-    CAST(60 AS INT),
+    TUMBLE_START(`time`, INTERVAL '<<MINUTES>>' MINUTE),
+    CAST(<<SECONDES>> AS INT),
     `data`.provenance.run_id,
-    TUMBLE_END(`time`, INTERVAL '1' MINUTE),
+    TUMBLE_END(`time`, INTERVAL '<<MINUTES>>' MINUTE),
     MAX(`data`.intersection_id),
     MAX(`data`.provenance.source_type),
     COUNT(*),
     CAST(SUM(`data`.vehicle_count) AS BIGINT),
-    ROUND(SUM(`data`.vehicle_count) * 60.0 / 60, 3),
+    ROUND(SUM(`data`.vehicle_count) * 60.0 / <<SECONDES>>, 3),
     ROUND(SUM(`data`.average_speed_kmh * `data`.vehicle_count) / NULLIF(SUM(CASE WHEN `data`.average_speed_kmh IS NULL THEN 0 ELSE `data`.vehicle_count END), 0), 3),
     ROUND(AVG(`data`.occupancy_rate), 3),
     MAX(`data`.queue_length_m),
     SUM(CASE WHEN `data`.quality.status = 'VALID' THEN 0 ELSE 1 END)
   FROM mesures
-  GROUP BY TUMBLE(`time`, INTERVAL '1' MINUTE), `data`.road_segment_id, `data`.provenance.run_id;
-
-  INSERT INTO agregats
-  SELECT
-    `data`.road_segment_id,
-    TUMBLE_START(`time`, INTERVAL '5' MINUTE),
-    CAST(300 AS INT),
-    `data`.provenance.run_id,
-    TUMBLE_END(`time`, INTERVAL '5' MINUTE),
-    MAX(`data`.intersection_id),
-    MAX(`data`.provenance.source_type),
-    COUNT(*),
-    CAST(SUM(`data`.vehicle_count) AS BIGINT),
-    ROUND(SUM(`data`.vehicle_count) * 60.0 / 300, 3),
-    ROUND(SUM(`data`.average_speed_kmh * `data`.vehicle_count) / NULLIF(SUM(CASE WHEN `data`.average_speed_kmh IS NULL THEN 0 ELSE `data`.vehicle_count END), 0), 3),
-    ROUND(AVG(`data`.occupancy_rate), 3),
-    MAX(`data`.queue_length_m),
-    SUM(CASE WHEN `data`.quality.status = 'VALID' THEN 0 ELSE 1 END)
-  FROM mesures
-  GROUP BY TUMBLE(`time`, INTERVAL '5' MINUTE), `data`.road_segment_id, `data`.provenance.run_id;
+  GROUP BY TUMBLE(`time`, INTERVAL '<<MINUTES>>' MINUTE), `data`.road_segment_id, `data`.provenance.run_id;
+  -- FIN-FENETRE
 END;
