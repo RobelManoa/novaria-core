@@ -31,6 +31,7 @@ from app.schemas.speed_forecasts import (
     SpeedForecastListResponse,
     SpeedNetworkListResponse,
     SpeedNetworkResponse,
+    ValidationScoreResponse,
 )
 from app.services.speed_forecasts import (
     HORIZONS_MIN,
@@ -39,6 +40,7 @@ from app.services.speed_forecasts import (
     NetworkNotFound,
     NoDataBefore,
     SpeedForecastService,
+    validation_scores,
 )
 
 router = APIRouter(prefix="/speed-networks", tags=["speed-networks"])
@@ -81,6 +83,10 @@ def to_card(loaded: LoadedModel) -> ModelCardResponse:
                 mae_hgb_mph=t.get("mae_hgb_ia16"),
             )
             for minutes, t in meta.get("test", {}).items()
+        },
+        validation={
+            minutes: ValidationScoreResponse(**scores)
+            for minutes, scores in validation_scores(meta).items()
         },
         variables=list(meta.get("variables", [])),
         limits=list(meta.get("limites", [])),

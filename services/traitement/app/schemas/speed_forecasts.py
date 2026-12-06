@@ -28,6 +28,20 @@ class HorizonScoreResponse(BaseModel):
     mae_hgb_mph: float | None = None
 
 
+class ValidationScoreResponse(BaseModel):
+    """Erreur du modèle sur la période de **validation**, en miles par heure, contre la persistance.
+
+    Ce que montre la fiche d'un modèle dont le test n'a pas été lu. Ce n'est pas une erreur de
+    test : elle a servi à choisir l'époque retenue.
+    """
+
+    mae_model_mph: float
+    mae_persistence_mph: float = Field(
+        description="Déduite du gain : erreur du modèle / (1 − gain)."
+    )
+    gain: float = Field(description="1 − erreur du modèle / erreur de la persistance.")
+
+
 class ModelCardResponse(BaseModel):
     kind: ModelKind
     name: str
@@ -40,6 +54,13 @@ class ModelCardResponse(BaseModel):
     horizons_min: list[int]
     periods: dict[str, PeriodResponse]
     test: dict[str, HorizonScoreResponse]
+    validation: dict[str, ValidationScoreResponse] = Field(
+        default_factory=dict,
+        description=(
+            "Erreur de validation par horizon (clé : minutes) : renseignée quand le test n'a pas"
+            " été lu."
+        ),
+    )
     variables: list[str]
     limits: list[str]
     file_sha256: str

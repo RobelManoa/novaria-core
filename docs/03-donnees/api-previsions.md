@@ -72,3 +72,16 @@ Limite de la preuve : la page n'a pas été rouverte dans un navigateur après c
 
 Le modèle est lu dans `MODELS_DIR` (dossier monté en **lecture seule**, jamais copié dans l'image). Preuves : `services/traitement/tests/unit/test_speed_forecasts.py` (17 tests), `tests/contract/test_speed_networks_contract.py` (contrat, bornes, 401, 404, 422, 503), essai de bout en bout avec une vraie base : 207 capteurs, 1 924 971 mesures chargées en 1 min 42 s, 150 ms par requête, gain mesuré à travers l'API de 22,7 / 22,1 / 26,9 % (68 instants de la période de test) ; **essai sur la pile complète** (passerelle, front-end, navigateur, matrice d'accès) : [résultats](../../ml/evaluation/prevision-reseau.md), section 7.
 
+### 5.1 Un modèle dont le test n'a pas été lu : `ModelCard.validation` (06/12/2026)
+
+La fiche d'un modèle porte `test` (erreur sur la période de test, avec intervalle à 95 %) **ou**, quand le test n'a pas été lu pour ce modèle, `validation` : l'erreur sur la période de **validation** aux horizons de 5, 15 et 30 minutes (`mae_model_mph`, `mae_persistence_mph`, `gain`). Les règles :
+
+| Règle | Détail |
+|---|---|
+| Rien n'est inventé | un horizon dont l'erreur ou le gain manque, n'est pas un nombre, ou est absurde (erreur nulle, gain de 1 ou plus) n'est pas rendu ; sans section `validation` dans la fiche, `validation` est `{}` |
+| Persistance déduite | l'entraînement garde l'erreur du modèle et le gain ; l'erreur de la persistance vaut erreur du modèle / (1 − gain) |
+| Pas un test | la validation a servi à choisir l'époque retenue : elle est un peu optimiste, sans intervalle, et l'écran le dit |
+| Écran | `test` non vide : « jugé sur la période de test » et intervalle ; sinon `validation` : « Son erreur sur la période de validation (le test n'a pas été lu) » ; ni l'un ni l'autre : « aucun score », pas de tableau vide ; variables absentes : « la fiche ne les liste pas » |
+
+Vérifié le 06/12/2026 (Linux) : tests de l'API (1 658 réussis, ruff propre), tests du front-end (461 réussis, lint, types et construction), lecture du vrai fichier du réseau enregistré par le code de l'API. **Non vérifié** : l'écran dans un navigateur ; la pile en marche (l'API et le front-end n'ont pas été reconstruits).
+

@@ -1,4 +1,4 @@
-import type { SpeedForecastList } from "@/services/traitement";
+import type { ModelCard, SpeedForecastList } from "@/services/traitement";
 
 type Item = SpeedForecastList["items"][number];
 
@@ -76,4 +76,45 @@ export const fromInputValue = (value: string) => `${value}:00Z`;
  */
 export function defaultAsOf(last: string): string {
   return new Date(Date.parse(last) - 60 * 60_000).toISOString().replace(".000Z", "Z");
+}
+
+interface ScoreInput {
+  mae_model_mph: number;
+  mae_persistence_mph: number;
+  gain: number;
+  interval_95?: number[];
+}
+
+/** Une ligne du tableau d'erreurs : celle du test (avec son intervalle) ou celle de la validation (sans). */
+export interface ScoreRow {
+  horizon: number;
+  persistence: number;
+  model: number;
+  gain: number;
+  interval: number[] | null;
+}
+
+/**
+ * Les erreurs que la fiche permet d'afficher. Le test d'abord ; sans test lu, la validation, dite telle : un modèle dont le
+ * test n'a pas été lu ne se présente jamais comme « jugé sur le test ».
+ */
+export function scoreRows(model: ModelCard): {
+  kind: "test" | "validation" | "none";
+  rows: ScoreRow[];
+} {
+  const rows = (scores: Record<string, ScoreInput>) =>
+    Object.entries(scores)
+      .map<ScoreRow>(([horizon, s]) => ({
+        horizon: Number(horizon),
+        persistence: s.mae_persistence_mph,
+        model: s.mae_model_mph,
+        gain: s.gain,
+        interval: s.interval_95 ?? null,
+      }))
+      .sort((a, b) => a.horizon - b.horizon);
+  if (Object.keys(model.test).length > 0) return { kind: "test", rows: rows(model.test) };
+  if (Object.keys(model.validation).length > 0) {
+    return { kind: "validation", rows: rows(model.validation) };
+  }
+  return { kind: "none", rows: [] };
 }

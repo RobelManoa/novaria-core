@@ -15,6 +15,7 @@ import {
   defaultAsOf,
   fromInputValue,
   scoreForecasts,
+  scoreRows,
   toInputValue,
   worstSensors,
 } from "./trained";
@@ -25,10 +26,13 @@ const MPH_TO_KMH = 1.609344;
 const pct = (value: number) => `${formatNumber(value * 100, 1)} %`;
 const when = (iso: string) => `${formatDateTime(Date.parse(iso))} (UTC)`;
 
+function period(model: ModelCard, name: string) {
+  const found = model.periods[name];
+  return found ? `${when(found.start)} à ${when(found.end)}` : "—";
+}
+
 function Card({ network, model }: Readonly<{ network: SpeedNetwork; model: ModelCard }>) {
-  const horizons = Object.keys(model.test)
-    .map(Number)
-    .sort((a, b) => a - b);
+  const { kind, rows } = scoreRows(model);
   return (
     <section className={styles.card} aria-labelledby="trained-model">
       <h2 id="trained-model" className={styles.heading}>
@@ -42,59 +46,80 @@ function Card({ network, model }: Readonly<{ network: SpeedNetwork; model: Model
         · entraîné le {model.trained_at ? when(model.trained_at) : "date non communiquée"}.
       </p>
       <h3 className={styles.sub}>Ce qu&apos;il regarde</h3>
-      <ul className={styles.list}>
-        {model.variables.map((variable) => (
-          <li key={variable}>{variable}</li>
-        ))}
-      </ul>
+      {model.variables.length > 0 ? (
+        <ul className={styles.list}>
+          {model.variables.map((variable) => (
+            <li key={variable}>{variable}</li>
+          ))}
+        </ul>
+      ) : (
+        <p>La fiche de ce modèle ne liste pas ses variables.</p>
+      )}
       <h3 className={styles.sub}>Ce qu&apos;il apprend</h3>
       <p>
         Il apprend l&apos;écart entre la vitesse dans N minutes et la vitesse
         d&apos;aujourd&apos;hui (la persistance) : s&apos;il ne sait rien de plus, il retombe sur la
         persistance. Appris sur {formatNumber(model.periods.apprentissage?.steps ?? 0, 0)} pas de 5
-        minutes, réglé sur la validation, jugé sur la période de test (
-        {model.periods.test
-          ? `${when(model.periods.test.start)} à ${when(model.periods.test.end)}`
-          : "—"}
-        ).
+        minutes,{" "}
+        {kind === "test"
+          ? `réglé sur la validation, jugé sur la période de test (${period(model, "test")}).`
+          : `réglé sur la validation (${period(model, "validation")}). Son test n'a pas été lu : on ne le dit pas jugé sur le test.`}
       </p>
-      <h3 className={styles.sub}>Son erreur sur la période de test</h3>
-      <table className={styles.table}>
-        <caption className="sr-only">Erreur moyenne en miles par heure, par horizon</caption>
-        <thead>
-          <tr>
-            <th scope="col">Horizon</th>
-            <th scope="col">Persistance</th>
-            <th scope="col">Modèle</th>
-            <th scope="col">Gain</th>
-            <th scope="col">Intervalle à 95 %</th>
-          </tr>
-        </thead>
-        <tbody>
-          {horizons.map((h) => {
-            const t = model.test[String(h)];
-            if (!t) return null;
-            return (
-              <tr key={h}>
-                <th scope="row">{h} min</th>
-                <td>{formatNumber(t.mae_persistence_mph, 2)} mph</td>
-                <td>{formatNumber(t.mae_model_mph, 2)} mph</td>
-                <td className={styles.win}>{pct(t.gain)}</td>
-                <td>
-                  de {formatNumber(t.interval_95[0] ?? 0, 2)} à{" "}
-                  {formatNumber(t.interval_95[1] ?? 0, 2)} mph
-                </td>
+      {kind === "none" ? (
+        <p>La fiche de ce modèle ne contient aucun score : son erreur n&apos;est pas affichée.</p>
+      ) : (
+        <>
+          <h3 className={styles.sub}>
+            {kind === "test"
+              ? "Son erreur sur la période de test"
+              : "Son erreur sur la période de validation (le test n'a pas été lu)"}
+          </h3>
+          <table className={styles.table}>
+            <caption className="sr-only">Erreur moyenne en miles par heure, par horizon</caption>
+            <thead>
+              <tr>
+                <th scope="col">Horizon</th>
+                <th scope="col">Persistance</th>
+                <th scope="col">Modèle</th>
+                <th scope="col">Gain</th>
+                {kind === "test" ? <th scope="col">Intervalle à 95 %</th> : null}
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <p className={styles.note}>
-        Le gain est la part d&apos;erreur en moins par rapport à la persistance (
-        {formatNumber(MPH_TO_KMH, 2)} km/h par mph). L&apos;intervalle est celui de l&apos;écart
-        d&apos;erreur, journées rééchantillonnées : entièrement sous zéro, le modèle fait mieux que
-        la persistance.
-      </p>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.horizon}>
+                  <th scope="row">{row.horizon} min</th>
+                  <td>{formatNumber(row.persistence, 2)} mph</td>
+                  <td>{formatNumber(row.model, 2)} mph</td>
+                  <td className={styles.win}>{pct(row.gain)}</td>
+                  {kind === "test" ? (
+                    <td>
+                      de {formatNumber(row.interval?.[0] ?? 0, 2)} à{" "}
+                      {formatNumber(row.interval?.[1] ?? 0, 2)} mph
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {kind === "test" ? (
+            <p className={styles.note}>
+              Le gain est la part d&apos;erreur en moins par rapport à la persistance (
+              {formatNumber(MPH_TO_KMH, 2)} km/h par mph). L&apos;intervalle est celui de
+              l&apos;écart d&apos;erreur, journées rééchantillonnées : entièrement sous zéro, le
+              modèle fait mieux que la persistance.
+            </p>
+          ) : (
+            <p className={styles.note}>
+              Le gain est la part d&apos;erreur en moins par rapport à la persistance (
+              {formatNumber(MPH_TO_KMH, 2)} km/h par mph). Cette erreur est celle de la validation,
+              qui a servi à choisir l&apos;époque retenue : ce n&apos;est pas une erreur de test,
+              elle est un peu optimiste, et la fiche n&apos;a pas d&apos;intervalle. L&apos;erreur
+              de la persistance en est déduite à partir du gain.
+            </p>
+          )}
+        </>
+      )}
       <h3 className={styles.sub}>Ses limites</h3>
       <ul className={styles.list}>
         {model.limits.map((limit) => (
