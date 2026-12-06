@@ -146,12 +146,31 @@ class Plan(unittest.TestCase):
         cible = ms.appliquer(p, self.magasin, self.sortie)
         self.assertEqual(ms.sha256(cible.read_bytes()), self.r.runs.obtenir(run_id)["model_sha256"], "file_sha256 de l'API = model_sha256")
         if os.name != "nt":
-            self.assertEqual(stat.S_IMODE(cible.stat().st_mode), 0o644, "lisible par le conteneur (autre compte)")
+            mode = stat.S_IMODE(cible.stat().st_mode)
+            self.assertTrue(mode & stat.S_IROTH, "lisible par le conteneur (autre compte)")
+            self.assertFalse(mode & stat.S_IWOTH, "jamais modifiable par n'importe qui")
         self.assertFalse(list(self.sortie.glob(f"*{ms.SUFFIXE_PRECEDENT}")), "rien n'était servi avant : pas de précédent")
         cible.write_bytes(b"ancien")  # un autre fichier est servi
         ms.appliquer(p, self.magasin, self.sortie)
         self.assertEqual((self.sortie / (p.fichier + ms.SUFFIXE_PRECEDENT)).read_bytes(), b"ancien")
         self.assertEqual(sorted(f.name for f in self.sortie.iterdir()), [p.fichier, p.fichier + ms.SUFFIXE_PRECEDENT], "aucun fichier temporaire ne reste")
+
+    @unittest.skipIf(os.name == "nt", "umask : sans objet sous Windows")
+    def test_un_umask_trop_strict_est_refuse_au_lieu_de_servir_un_fichier_illisible(self):
+        p = self.plan(self.reseau(FICHE_COMPLETE))
+        ancien = os.umask(0o077)
+        try:
+            with self.assertRaises(ms.MiseEnServiceRefusee) as e:
+                ms.appliquer(p, self.magasin, self.sortie)
+        finally:
+            os.umask(ancien)
+        self.assertIn("umask trop strict", str(e.exception))
+        self.assertEqual(list(self.sortie.iterdir()), [], "ni fichier servi, ni fichier temporaire")
+
+    def test_le_code_n_impose_aucune_permission(self):
+        """Sonar python:S2612 : pas de `chmod` dans le module ; les droits sont ceux du umask du poste."""
+        source = Path(ms.__file__).read_text(encoding="utf-8")
+        self.assertNotRegex(source, r"os\.(l|f)?chmod\(|os\.umask\(|0o[0-7]{3}")
 
     def test_les_avertissements_demandent_un_accord_explicite(self):
         p = self.plan(self.reseau(FICHE_SANS_TEST))

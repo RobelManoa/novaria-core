@@ -9,9 +9,13 @@ RUN useradd --system --uid 10001 --create-home --home-dir /home/mlflow --shell /
  && mkdir -p /mlflow/artifacts \
  && chown -R mlflow:mlflow /mlflow
 
-COPY mlops/pyproject.toml /tmp/novaria-mlflow/pyproject.toml
-COPY src/serveur_mlflow /tmp/novaria-mlflow/serveur_mlflow
-RUN pip install --no-cache-dir --no-deps /tmp/novaria-mlflow && rm -rf /tmp/novaria-mlflow
+# L'extension est copiée telle quelle avec ses métadonnées (dist-info) : MLflow la trouve par le groupe `mlflow.app`. Aucun `pip install`
+# d'un dossier local : il exécuterait un script de construction (règle Sonar docker:S8541) pour deux fichiers.
+COPY src/serveur_mlflow /tmp/build/serveur_mlflow
+COPY mlops/serveur_mlflow-1.0.0.dist-info /tmp/build/serveur_mlflow-1.0.0.dist-info
+RUN SP="$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" \
+ && cp -r /tmp/build/serveur_mlflow /tmp/build/serveur_mlflow-1.0.0.dist-info "$SP/" \
+ && rm -rf /tmp/build
 
 USER mlflow
 WORKDIR /home/mlflow

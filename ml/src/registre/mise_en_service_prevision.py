@@ -17,7 +17,8 @@ import hashlib
 import json
 import os
 import re
-import tempfile
+import stat
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -136,15 +137,22 @@ def fiche_lue_par_l_api(meta: dict) -> list[str]:
 
 
 def _ecrire(chemin: Path, octets: bytes) -> None:
-    """Écriture atomique : fichier temporaire du même dossier, puis renommage ; lisible par le conteneur (autre compte)."""
-    descripteur, temporaire = tempfile.mkstemp(dir=chemin.parent, prefix=".mise-en-service-")
+    """Écriture atomique : fichier temporaire du même dossier, puis renommage ; lisible par le conteneur (autre compte).
+
+    Aucune permission n'est imposée par le code (pas de `chmod`) : le fichier a les droits que donne le `umask` du poste, 644
+    d'ordinaire. Un `umask` trop strict, qui rendrait le fichier illisible pour le conteneur, est refusé avec un message clair
+    au lieu d'un modèle « absent » constaté plus tard.
+    """
+    temporaire = chemin.with_name(f".mise-en-service-{uuid.uuid4().hex}")
     try:
-        with os.fdopen(descripteur, "wb") as fichier:
+        with temporaire.open("xb") as fichier:  # « x » : le nom est neuf, jamais un fichier existant
             fichier.write(octets)
-        os.chmod(temporaire, 0o644)
+        if os.name != "nt" and not temporaire.stat().st_mode & stat.S_IROTH:
+            raise MiseEnServiceRefusee(
+                "le fichier ne serait pas lisible par le conteneur (umask trop strict : lancer avec `umask 022`)")
         os.replace(temporaire, chemin)
     except BaseException:
-        Path(temporaire).unlink(missing_ok=True)
+        temporaire.unlink(missing_ok=True)
         raise
 
 

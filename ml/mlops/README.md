@@ -27,7 +27,7 @@ Relancer l'export ne crée pas de doublon : un run est reconnu par l'étiquette 
 ## 2. L'image du projet et ses trois rôles
 
 L'image est construite par `Dockerfile` à partir de l'image officielle `ghcr.io/mlflow/mlflow:v2.16.2` (épinglée). Elle ajoute un
-utilisateur sans droits (uid 10001, au lieu de root), l'authentification de base de MLflow et une extension (`ml/src/serveur_mlflow/`, dans la zone de code que mesure la CI).
+utilisateur sans droits (uid 10001, au lieu de root), l'authentification de base de MLflow et une extension (`ml/src/serveur_mlflow/`, dans la zone de code que mesure la CI). L'extension est **copiée** dans l'image avec ses métadonnées (`serveur_mlflow-1.0.0.dist-info/`) au lieu d'être installée par `pip install` : un `pip install` d'un dossier local exécute un script de construction, ce que Sonar relève (règle `docker:S8541`).
 
 | Compte | Rôle | Droits | Utilisé par |
 |---|---|---|---|

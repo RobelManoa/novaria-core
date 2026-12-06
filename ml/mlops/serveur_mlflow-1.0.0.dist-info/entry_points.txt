@@ -1,0 +1,2 @@
+[mlflow.app]
+novaria = serveur_mlflow.app:create_app

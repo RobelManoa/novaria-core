@@ -60,6 +60,7 @@ class Fichiers(unittest.TestCase):
         self.assertRegex(docker, r"(?m)^USER mlflow$")
         self.assertIn("--uid 10001", docker)
         self.assertNotRegex(docker, r"(?i)password\s*=\s*\S")
+        self.assertNotRegex(docker, r"(?m)^\s*(RUN\s+)?pip install", "pas de pip install sans --only-binary (Sonar docker:S8541)")
 
     def test_le_compose_publie_seulement_sur_127_0_0_1_et_exige_les_mots_de_passe(self):
         compose = (MLOPS / "compose.yml").read_text(encoding="utf-8")
@@ -71,7 +72,7 @@ class Fichiers(unittest.TestCase):
         self.assertIn("cap_drop", compose)
 
     def test_le_nom_de_l_extension_est_le_meme_partout(self):
-        self.assertIn('novaria = "serveur_mlflow.app:create_app"', (MLOPS / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertIn("novaria = serveur_mlflow.app:create_app", (MLOPS / "serveur_mlflow-1.0.0.dist-info" / "entry_points.txt").read_text(encoding="utf-8"))
         self.assertIn('"--app-name", "novaria"', ENTREE.read_text(encoding="utf-8"))
 
 
