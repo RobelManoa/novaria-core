@@ -50,8 +50,11 @@ Ces secrets sont créés par `dev.py init-env` (valeurs aléatoires, fichier en 
 | L12 | `JWT_SECRET` | Signature des jetons d'authentification du back-end (BE-03) ; 32 caractères au minimum, la valeur d'exemple est refusée hors de l'environnement local (BE-08). **Lue aussi par la passerelle** (MS-13), qui contrôle le jeton avant tout service ([passerelle](../../gateway/README.md), section 6 : variable d'environnement seulement, jamais dans `gateway/` ni dans un journal), **par le service d'alerte** (MS-11) et **par le service de réponse** (MS-12), qui vérifient eux-mêmes les jetons : exception documentée dans [alertes](../03-donnees/alertes.md), section 9, et [feux](../03-donnees/feux.md), section 9 | Chaque membre |
 | L13 | `NOVARIA_RPA_PASSWORD` | Mot de passe du compte de service **en lecture seule** du robot du rapport hebdomadaire (IA-07, nom : `NOVARIA_RPA_USER`) ; lu par `dev.py rpa-report` dans `.env`, jamais écrit dans un fichier du robot, un rapport ou un journal | Chaque membre |
 | L14 | `NOVARIA_RPA_SMTP_MOT_DE_PASSE` | **Facultatif.** Mot de passe du compte du serveur de courrier qui envoie la notification du robot (IA-07, avec `NOVARIA_RPA_SMTP_UTILISATEUR`). Absent de `.env.example` : il n'existe que dans le `.env` de qui configure un courriel ; le robot refuse de présenter un compte sur un canal non chiffré et ne l'écrit dans aucun journal ni message d'erreur (testé) | Chaque membre |
+| L15 | `MLFLOW_ADMIN_PASSWORD` | Compte `admin` du serveur de suivi MLflow local (ADR-034) : création des deux autres comptes seulement ; créé par `dev.py mlflow up` si absent, jamais écrit dans un fichier du dépôt, un rapport ou un journal | Chaque membre |
+| L16 | `MLFLOW_TRAINER_PASSWORD` | Compte `entrainement` du serveur MLflow : l'export des runs (`dev.py ml-registre exporter-mlflow`) y écrit | Chaque membre |
+| L17 | `MLFLOW_READER_PASSWORD` | Compte `lecteur` du serveur MLflow : lecture et recherche seulement | Chaque membre |
 
-| Élément commun à L1 à L14 | Valeur |
+| Élément commun à L1 à L17 | Valeur |
 |---|---|
 | Lieu de stockage | Fichier `.env` à la racine du dépôt de chaque poste |
 | Expiration | Aucune |

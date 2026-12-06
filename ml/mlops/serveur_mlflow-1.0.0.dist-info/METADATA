@@ -1,0 +1,4 @@
+Metadata-Version: 2.1
+Name: serveur-mlflow
+Version: 1.0.0
+Summary: Extension du serveur MLflow de Novaria Core : le role lecteur ne peut rien ecrire (ADR-034)

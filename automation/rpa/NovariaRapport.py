@@ -14,7 +14,17 @@ from robot.api.deco import keyword, library
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from rapport import api, chaine, contenu, depot, notification, periode, synthese  # noqa: E402
+from rapport import (  # noqa: E402
+    api,
+    chaine,
+    contenu,
+    contenu_derive,
+    depot,
+    derive,
+    notification,
+    periode,
+    synthese,
+)
 
 
 @library(scope="SUITE", auto_keywords=False)
@@ -65,3 +75,39 @@ class NovariaRapport:
     def notifier(self, dossier: str, niveau: str, message: str):
         """Une ligne dans `notifications.log`, et un courriel si `NOVARIA_RPA_SMTP` est défini."""
         notification.notifier(Path(dossier), niveau, message, datetime.now(UTC))
+
+    # --- second processus : rapport de dérive et d'alertes de courte durée (ADR-019, 06/12/2026) ---
+
+    @keyword("Lire les données de dérive")
+    def lire_les_donnees_de_derive(self, base_api: str, quand):
+        """Les indicateurs de la période et de la précédente, et les alertes de la période (lecture seule)."""
+        if self._jeton is None:
+            raise AssertionError("Se connecter doit précéder la lecture des données")
+        avant = chaine.periode_de_reference(quand)
+
+        def lire():
+            courant = api.lire_indicateurs(base_api, self._jeton, quand.api(quand.debut), quand.api(quand.fin))
+            reference = api.lire_indicateurs(base_api, self._jeton, avant.api(avant.debut), avant.api(avant.fin))
+            alertes = api.lire_alertes(base_api, self._jeton, quand.api(quand.debut), quand.api(quand.fin))
+            return courant, reference, alertes
+
+        donnees = chaine.avec_reprises(lire, signaler=logger.warn)
+        logger.info(f"{len(donnees[0].lignes)} fenêtres, {len(donnees[1].lignes)} de référence, {len(donnees[2].lignes)} alertes")
+        return donnees
+
+    @keyword("Résumer la dérive")
+    def resumer_la_derive(self, donnees, quand):
+        courant, reference, alertes = donnees
+        return derive.resumer(courant, reference, alertes.lignes, alertes.tronque, quand, chaine.periode_de_reference(quand))
+
+    @keyword("Assembler le rapport de dérive")
+    def assembler_le_rapport_de_derive(self, resume):
+        """Le PDF du rapport de dérive, en octets."""
+        return contenu_derive.assembler(resume, datetime.now(UTC))
+
+    @keyword("Déposer le rapport de dérive")
+    def deposer_le_rapport_de_derive(self, dossier: str, quand, resume, pdf):
+        resultat = depot.deposer(Path(dossier), quand, contenu_derive.titre(resume), pdf, datetime.now(UTC), depot.GENRE_DERIVE)
+        logger.info(f"Rapport {resultat.identifiant} déposé : {resultat.metadonnees['file_name']} (dérive : {resume.niveau}, remplacé : {resultat.remplace})")
+        return resultat
+

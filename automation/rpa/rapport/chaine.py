@@ -7,7 +7,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypeVar
 
-from rapport import api, contenu, depot, notification, periode, synthese
+from rapport import (
+    api,
+    contenu,
+    contenu_derive,
+    depot,
+    derive,
+    notification,
+    periode,
+    synthese,
+)
 
 VARIABLE_UTILISATEUR = "NOVARIA_RPA_USER"
 VARIABLE_MOT_DE_PASSE = "NOVARIA_RPA_PASSWORD"  # noqa: S105 : nom de variable, pas un secret
@@ -100,4 +109,42 @@ def produire(
     pdf = contenu.assembler(resume, maintenant)
     resultat = depot.deposer(dossier, quand, contenu.titre(resume), pdf, maintenant)
     notification.notifier(dossier, "INFO", f"rapport {quand.etiquette} déposé : {resultat.metadonnees['file_name']}", maintenant, environnement)
+    return resultat
+
+
+def periode_de_reference(quand: periode.Periode) -> periode.Periode:
+    """La période de même durée qui précède immédiatement : la semaine d'avant, pour une semaine."""
+    return periode.Periode(quand.debut - (quand.fin - quand.debut), quand.debut)
+
+
+def produire_derive(
+    base_api: str,
+    dossier: Path,
+    *,
+    debut: str | None = None,
+    fin: str | None = None,
+    maintenant: datetime | None = None,
+    envoyer: api.Requete | None = None,
+    environnement: dict[str, str] | None = None,
+    dormir: Callable[[float], None] = time.sleep,
+    signaler: Callable[[str], None] | None = None,
+) -> depot.Depot:
+    """Second processus (ADR-019, 06/12/2026) : rapport de dérive et d'alertes de courte durée, par appels d'API en lecture seule."""
+    maintenant = maintenant or datetime.now(UTC)
+    quand = periode.choisir(debut, fin, maintenant)
+    avant = periode_de_reference(quand)
+    utilisateur, mot_de_passe = identifiants(environnement)
+
+    def lire() -> tuple[api.Indicateurs, api.Indicateurs, api.Alertes]:
+        jeton = api.se_connecter(base_api, utilisateur, mot_de_passe, envoyer)
+        courant = api.lire_indicateurs(base_api, jeton, quand.api(quand.debut), quand.api(quand.fin), envoyer=envoyer)
+        reference = api.lire_indicateurs(base_api, jeton, avant.api(avant.debut), avant.api(avant.fin), envoyer=envoyer)
+        alertes = api.lire_alertes(base_api, jeton, quand.api(quand.debut), quand.api(quand.fin), envoyer=envoyer)
+        return courant, reference, alertes
+
+    courant, reference, alertes = avec_reprises(lire, environnement=environnement, dormir=dormir, signaler=signaler)
+    resume = derive.resumer(courant, reference, alertes.lignes, alertes.tronque, quand, avant)
+    pdf = contenu_derive.assembler(resume, maintenant)
+    resultat = depot.deposer(dossier, quand, contenu_derive.titre(resume), pdf, maintenant, depot.GENRE_DERIVE)
+    notification.notifier(dossier, "INFO", f"rapport de dérive {quand.etiquette} déposé : {resultat.metadonnees['file_name']} (dérive {resume.niveau})", maintenant, environnement)
     return resultat

@@ -85,3 +85,7 @@ La fiche d'un modèle porte `test` (erreur sur la période de test, avec interva
 
 Vérifié le 06/12/2026 (Linux) : tests de l'API (1 658 réussis, ruff propre), tests du front-end (461 réussis, lint, types et construction), lecture du vrai fichier du réseau enregistré par le code de l'API. **Non vérifié** : l'écran dans un navigateur ; la pile en marche (l'API et le front-end n'ont pas été reconstruits).
 
+## 6. Mettre au service un modèle enregistré (préparé le 06/12/2026, non fait)
+
+Le réseau de prévision réentraîné le 06/12/2026 est enregistré dans `model_runs` mais **n'est pas servi** : `var/models/prevision-metr-la-reseau.json` n'existe pas, l'API répond « aucun modèle entraîné ». `python3 scripts/dev/dev.py ml-registre mettre-en-service-prevision <run>` (Windows : `py -3 scripts/dev/dev.py ml-registre mettre-en-service-prevision <run>`) montre ce qui serait copié et ce que l'API et le front-end afficheraient, sans rien écrire. Avec l'écran de validation (§ 5.1, dans `main`) le plan réel ne garde que **deux avertissements** (pas de date d'entraînement, pas de liste de variables) ; une pile qui n'a pas été reconstruite afficherait encore l'ancien écran et sa phrase inexacte (« jugé sur la période de test »). Détail, options et retour arrière : [registre des modèles](../../ml/registry/README.md), section 9.
+

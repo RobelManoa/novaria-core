@@ -112,3 +112,32 @@ def lire_indicateurs(
         if not curseur:
             return Indicateurs(lignes, tronque=False)
     return Indicateurs(lignes, tronque=True)
+
+
+@dataclass(frozen=True)
+class Alertes:
+    lignes: list[dict]
+    tronque: bool
+
+
+def lire_alertes(base: str, jeton: str, debut: str, fin: str, *, envoyer: Requete | None = None) -> Alertes:
+    """Les alertes ouvertes pendant la période (pages de 500, curseur) : lecture seule, rôle `viewer` (ADR-028 : une par épisode)."""
+    envoyer = envoyer or _envoyer
+    base = _verifier_base(base)
+    lignes: list[dict] = []
+    curseur = None
+    for _ in range(MAX_PAGES):
+        parametres = {"opened_from": debut, "opened_to": fin, "limit": PAGE}
+        if curseur:
+            parametres["cursor"] = curseur
+        requete = urllib.request.Request(  # noqa: S310 : adresse de la passerelle, http(s) vérifié par `_verifier_base`
+            f"{base}/api/v1/alerts?{urllib.parse.urlencode(parametres)}",
+            headers={"Authorization": f"Bearer {jeton}"},
+        )
+        statut, corps = envoyer(requete)
+        page = _json(statut, corps, "lecture des alertes")
+        lignes += page.get("items", [])
+        curseur = page.get("next_cursor")
+        if not curseur:
+            return Alertes(lignes, tronque=False)
+    return Alertes(lignes, tronque=True)

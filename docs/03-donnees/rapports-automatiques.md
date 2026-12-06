@@ -1,6 +1,6 @@
 # Rapports automatiques : robot, dépôt, API et page (IA-07, FE-06)
 
-Dernière mise à jour : 12/11/2026 · Décision : [ADR-019](../01-architecture/adr/ADR-019-rpa-automatisation.md) · Contrat : `GET /api/v1/reports` et `GET /api/v1/reports/{report_id}/content` (**Proposition**, à relire par Daddy)
+Dernière mise à jour : 06/12/2026 (section 9 : second processus) ; reste du document relu le 12/11/2026 · Décision : [ADR-019](../01-architecture/adr/ADR-019-rpa-automatisation.md) · Contrat : `GET /api/v1/reports` et `GET /api/v1/reports/{report_id}/content` (**Proposition**, à relire par Daddy)
 
 Abréviations : RPA (Robotic Process Automation, automatisation robotisée des processus), PDF (Portable Document Format), API (Application Programming Interface), SMTP (Simple Mail Transfer Protocol, protocole d'envoi de courrier), STARTTLS (passage d'une connexion SMTP en connexion chiffrée), SHA-256 (Secure Hash Algorithm, empreinte de 256 bits), UTC (Temps universel coordonné), ISO (norme de numérotation des semaines).
 
@@ -174,3 +174,29 @@ Captures (`docs/Capture d'ecran/`) : [`FE-06-API-01-liste-bureau.png`](../Captur
 | Planificateur intégré au premier plan | un processus à garder ouvert (terminal, `tmux`, service) ; pas de supervision ni de redémarrage automatique |
 | Fuseau et heure d'été | le créneau est calculé à l'heure du poste, jour visé compris (testé pour un changement d'heure) ; une horloge qui saute pendant l'attente est rattrapée au pas de 30 s |
 | Le front n'a pas de rôle propre | tout compte `viewer` voit tous les rapports |
+
+## 9. Second processus : rapport de dérive et d'alertes de courte durée (06/12/2026)
+
+Décision du binôme du 06/12/2026 ([ADR-019](../01-architecture/adr/ADR-019-rpa-automatisation.md), note du même jour) : la RPA reste « Prototype ciblé » ; un second processus s'ajoute, **par appels d'API seulement** (une automatisation par API est plus rapide, plus stable et plus facile à tester qu'un robot d'interface). Il **n'est pas planifié** : le planificateur de la section 5 ne lance que le rapport hebdomadaire.
+
+| Sujet | Contenu |
+|---|---|
+| Ce qu'il lit | `GET /api/v1/indicators` (la semaine et la précédente), `GET /api/v1/alerts` (la semaine) : lecture seule, compte `viewer` |
+| Dérive | Indice de stabilité de population (PSI, Population Stability Index) sur le ratio de vitesse, classes de 0,1. Seuils **conventionnels** : moins de 0,10 stable, jusqu'à 0,25 modérée, au-delà forte. Moins de 30 mesures par semaine : « non évaluée » |
+| Alertes douteuses | Alertes résolues en moins de 5 minutes (**indice** de fausse alerte, pas une mesure : sans vérité terrain, l'API ne permet pas de compter les fausses alertes), alertes jamais accusées de réception, alertes par tronçon et par jour |
+| Dépôt | `rapport-derive-<semaine>.pdf` et son JSON, avec **leur propre identifiant** : il ne remplace jamais le rapport hebdomadaire de la même semaine ; la page « Rapports » le liste comme les autres |
+| Données simulées | Dites simulées dans le rapport, comme pour le rapport hebdomadaire |
+| Ce qu'il ne fait pas | Changer un seuil, commander un équipement, modifier une donnée |
+
+| Action | Linux (bash) | Windows (PowerShell) |
+|---|---|---|
+| Produire le rapport de dérive (pile démarrée, compte dans `.env`) | `python3 scripts/dev/dev.py rpa-report --type derive` | `py -3 scripts/dev/dev.py rpa-report --type derive` |
+| Sans Robot Framework | `python3 scripts/dev/dev.py rpa-report --type derive --sans-robot` | `py -3 scripts/dev/dev.py rpa-report --type derive --sans-robot` |
+| Tests | `python3 -m unittest discover -s automation/rpa/tests -t automation/rpa` | `py -3 -m unittest discover -s automation\rpa\tests -t automation\rpa` |
+
+| Vérifié le 06/12/2026 (Linux) | Non vérifié |
+|---|---|
+| 24 tests de plus (calcul du PSI, alertes, chaîne avec fausse API, dépôt distinct, reprises, suite Robot Framework 7.5.1 contre une fausse API HTTP) | Exécution sur la vraie pile : le compte `viewer` du robot n'existe pas dans la pile locale du 06/12/2026 ; la lecture réelle de `/api/v1/alerts` n'a pas été essayée |
+| Les rapports hebdomadaire et de dérive ont des identifiants et des noms de fichier distincts | Planification (cron, tâche Windows) du second processus ; Windows |
+| Le contenu du PDF dit « simulées » et « pas une mesure » | Pertinence des seuils du PSI pour nos données (conventions d'usage) |
+

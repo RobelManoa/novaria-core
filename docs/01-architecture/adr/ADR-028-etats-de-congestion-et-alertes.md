@@ -5,7 +5,7 @@
 | Date | 20/10/2026 ; relue contre le code et les migrations le 20/11/2026 (DOC-11) |
 | Statut | Proposée : seuils fixés définitivement, sans changement, dans le [cadrage ML](../../06-ia-mlops/cadrage-ml.md) du 12/11/2026 (IA-01) ; question Q1 au professeur sans réponse |
 | Décideurs | Manoa Robel, Daddy Luciano |
-| Validation du professeur | À demander avec les indicateurs (ADR-014) |
+| Validation du professeur | À demander avec les indicateurs (ADR-014). **Décision du binôme du 06/12/2026 : seuils fixes**, plateaux mesurés en section 10 |
 | Issues liées | IA-01, IA-08, MS-09, MS-10, MS-11, DAT-10 |
 | Compétences BC05 | Processus décisionnels, Traitement de flux en temps réel, Machine Learning |
 | S'appuie sur | [ADR-009](ADR-009-bus-evenements.md), [ADR-011](ADR-011-temps-reel-et-batch.md), [ADR-014](ADR-014-architecture-decisionnelle.md) |
@@ -127,3 +127,21 @@ Si l'hystérésis s'avère difficile à régler, un seuil unique avec durée min
 | Cause `UNKNOWN` par défaut | `DEFAULT 'UNKNOWN'` et `CHECK` sur les cinq causes | même migration |
 | Classificateur appris comparé à la règle (point 7) | **Fait (IA-03, 12/11/2026) : le modèle retenu est rejeté** ; la règle de seuils reste le classificateur en service | [exigences](../../02-specifications/exigences.md), EXG-IA-03 ; [`ml/evaluation/`](../../../ml/evaluation/comparaison.md) |
 | Statut « Proposée » | **Inchangé** : la question Q1 au professeur est sans réponse ; les seuils sont fixés dans le cadrage ML et ne dépendent pas de cette réponse pour tourner | [cadrage ML](../../06-ia-mlops/cadrage-ml.md) |
+
+## 10. Sensibilité des seuils, mesurée le 06/12/2026
+
+Les seuils sont **fixes** (décision du binôme du 06/12/2026). Pour savoir s'ils sont fragiles, chaque paramètre a été changé **seul**, les autres restant aux valeurs de la section 3, sur le jeu v1 reconstruit à l'identique (même empreinte `5fc6f183…`). Commande : `python3 scripts/dev/dev.py reference-mesure --sensibilite` (Windows : `py -3 scripts/dev/dev.py reference-mesure --sensibilite`). Les chiffres ci-dessous sont ceux de l'ensemble entraînement et validation (216 séries (run, tronçon), 27 épisodes de congestion).
+
+| Paramètre | Valeur actuelle | Plateau mesuré (résultat inchangé ou meilleur) | Hors plateau |
+|---|---|---|---|
+| `slow_below` (ralenti sous) | 0,60 | 0,55 à 0,65 | 0,50 : F1 macro 0,966 contre 0,976 |
+| `congested_below` (bloqué sous) | 0,35 | 0,30 à 0,35 | 0,40 : fausses alertes 0,10 par tronçon et jour contre 0,02 |
+| `free_above` (libre au-dessus de) | 0,70 | 0,65 à 0,80 | aucune dégradation sur l'intervalle essayé |
+| `recover_to_slow_above` (retour à ralenti) | 0,45 | 0,40 à 0,45 | 0,50 : précision C 0,867 contre 0,965 |
+| `degrade_windows` | 2 | 2 | 1 : fausses alertes 0,26 ; 3 : délai médian 2 min contre 1 |
+| `recover_windows` | 3 | 2 à 3 | 4 : précision C 0,950 ; 5 : 0,935 |
+| Sans durée minimale (aucune hystérésis) | | | fausses alertes 0,74 par tronçon et jour |
+
+**Lecture.** Les valeurs actuelles sont au milieu de plateaux, pas sur une arête : un changement raisonnable ne casse pas la règle. La durée minimale (hystérésis) est ce qui supprime les fausses alertes. Aucun épisode n'est manqué avec les valeurs actuelles (0 sur 27).
+
+**Limites.** Un seul jeu simulé et un seul paramètre à la fois : les interactions entre paramètres ne sont pas mesurées. Les intervalles valent pour le simulateur, pas pour une ville réelle. La question Q1 (valeur de la littérature ou de la ville) reste sans réponse. Le résultat « `recover_to_slow_above` = 0,40 » est légèrement meilleur (F1 macro 0,979) : il n'est pas retenu, pour ne pas ajuster les seuils au jeu de mesure.

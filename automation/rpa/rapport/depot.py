@@ -30,12 +30,17 @@ class Depot:
     remplace: bool
 
 
-def identifiant(periode: Periode) -> uuid.UUID:
-    return uuid.uuid5(ESPACE_NOMS, f"rapport-hebdomadaire:{periode.api(periode.debut)}:{periode.api(periode.fin)}")
+GENRE_HEBDOMADAIRE = "rapport-hebdomadaire"
+GENRE_DERIVE = "rapport-derive"  # second processus du robot (ADR-019, 06/12/2026)
 
 
-def nom_de_fichier(periode: Periode) -> str:
-    nom = f"rapport-hebdomadaire-{periode.etiquette}.pdf"
+def identifiant(periode: Periode, genre: str = GENRE_HEBDOMADAIRE) -> uuid.UUID:
+    """Un identifiant par genre et par période : le rapport de dérive ne remplace jamais le rapport hebdomadaire."""
+    return uuid.uuid5(ESPACE_NOMS, f"{genre}:{periode.api(periode.debut)}:{periode.api(periode.fin)}")
+
+
+def nom_de_fichier(periode: Periode, genre: str = GENRE_HEBDOMADAIRE) -> str:
+    nom = f"{genre}-{periode.etiquette}.pdf"
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,199}", nom):
         raise ValueError(f"nom de fichier refusé : {nom}")
     return nom
@@ -54,9 +59,9 @@ def _ecrire(chemin: Path, contenu: bytes) -> None:
         raise
 
 
-def deposer(dossier: Path, periode: Periode, titre: str, pdf: bytes, genere_le: datetime) -> Depot:
+def deposer(dossier: Path, periode: Periode, titre: str, pdf: bytes, genere_le: datetime, genre: str = GENRE_HEBDOMADAIRE) -> Depot:
     dossier.mkdir(parents=True, exist_ok=True)
-    rapport = identifiant(periode)
+    rapport = identifiant(periode, genre)
     chemin_pdf, chemin_json = dossier / f"{rapport}.pdf", dossier / f"{rapport}.json"
     remplace = chemin_json.exists()
     metadonnees = {
@@ -65,7 +70,7 @@ def deposer(dossier: Path, periode: Periode, titre: str, pdf: bytes, genere_le: 
         "period_start": periode.api(periode.debut),
         "period_end": periode.api(periode.fin),
         "generated_at": genere_le.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "file_name": nom_de_fichier(periode),
+        "file_name": nom_de_fichier(periode, genre),
         "size_bytes": len(pdf),
         "content_type": "application/pdf",
         "sha256": hashlib.sha256(pdf).hexdigest(),
