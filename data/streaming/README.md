@@ -43,3 +43,15 @@ Le tableau de bord de Flink est sur `http://127.0.0.1:8081` (`FLINK_PORT`). Dans
 ## Secrets
 
 Le job écrit dans MongoDB avec un compte **dédié** (`svc_flux_proto`) qui n'a que `find`, `insert` et `update` sur la collection `stream_window_aggregates`. Son mot de passe est la variable `MONGO_PASSWORD_FLUX_PROTO` : `flux-proto up` la génère et l'ajoute à `.env` (ignoré par Git) si elle manque ; la démonstration jetable ne l'écrit nulle part. Il passe par l'environnement des commandes et par l'entrée standard du client SQL de Flink, jamais par un argument ni par un fichier du dépôt. **Limite** : le job Flink garde l'adresse de MongoDB, mot de passe compris, dans sa configuration ; le tableau de bord de Flink (réseau local seulement) peut l'afficher. Sur AWS, l'adresse viendrait de Secrets Manager ([documenté](../../docs/03-donnees/prototype-flux.md), section 7).
+
+## Tests et couverture (CI)
+
+Les 72 tests ne demandent ni Docker, ni Flink, ni Kafka, ni MongoDB : chaque appel à `docker` est remplacé par un faux qui note la commande (`tests/test_cli_orchestration.py`). Ils prouvent l'enchaînement des commandes, le masquage du mot de passe et les messages d'échec ; ils ne prouvent pas que Docker, Flink, Kafka et MongoDB réagissent ainsi (`flux-proto demo` le fait, avec Docker).
+
+| Action | Linux (bash) | Windows (PowerShell) |
+|---|---|---|
+| Tests (depuis `data/streaming`) | `python3 -m unittest discover -s tests -t .` | `py -3 -m unittest discover -s tests -t .` |
+| Couverture, comme la CI | `pip install --require-hashes -r requirements-dev.txt` puis `coverage run --source=streaming -m unittest discover -s tests -t .` et `coverage report` | `py -3 -m pip install --require-hashes -r requirements-dev.txt` puis `py -3 -m coverage run --source=streaming -m unittest discover -s tests -t .` et `py -3 -m coverage report` |
+
+Le job `streaming` de `ci.yml` rejoue ces étapes et remet `data/streaming/coverage.xml` à SonarQube (comme les jobs `ml` et `bigdata`) : sans lui, Sonar comptait le code du prototype à 0 % de couverture.
+

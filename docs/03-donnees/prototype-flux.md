@@ -6,7 +6,7 @@
 | Compétence BC05 | Traitement de flux en temps réel (Kafka, Flink), niveau « Prototype ciblé » ([note de cadrage](../00-cadrage/note-de-cadrage.md)) |
 | Décisions | [ADR-009](../01-architecture/adr/ADR-009-bus-evenements.md) (Kafka), [ADR-011](../01-architecture/adr/ADR-011-temps-reel-et-batch.md) (Flink, fenêtres, retard), [ADR-023](../01-architecture/adr/ADR-023-execution-locale-d-abord.md) (exécution locale, Amazon MSK documenté et non exécuté), [ADR-025](../01-architecture/adr/ADR-025-equivalents-locaux-des-services-aws.md) (équivalents locaux) |
 | Code | [`data/streaming/`](../../data/streaming/README.md) |
-| Tests | `data/streaming/tests/` (42 tests, sans Docker), `scripts/dev/test_flux_proto.py` |
+| Tests | `data/streaming/tests/` (72 tests, sans Docker ni réseau ; couverture 99 % mesurée le 06/12/2026), `scripts/dev/test_flux_proto.py`. Job `streaming` de la CI, dont le rapport va à SonarQube |
 | Date des mesures | 16/11/2026, Windows 11, Docker Desktop 29.1.3 (machine virtuelle de 3 Go), Flink 1.20.5, Kafka 4.3.1, MongoDB 7 |
 
 Abréviations : MSK (Managed Streaming for Apache Kafka, Kafka géré d'AWS), KRaft (Kafka Raft, sans ZooKeeper), IAM (Identity and Access Management, gestion des identités et des accès), TLS (Transport Layer Security), KPU (Kinesis Processing Unit, unité de calcul du service géré Flink), DLQ (Dead Letter Queue, file des messages rejetés), AWS (Amazon Web Services), S3 (Simple Storage Service).
