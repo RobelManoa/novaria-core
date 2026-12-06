@@ -628,7 +628,7 @@ components:
     ModelCard:
       type: object
       description: "Fiche d'un modèle entraîné : ce qui permet de l'expliquer et de ne pas le surestimer. **Proposition (IA-16).**"
-      required: [kind, name, version, run_id, trained_at, dataset, source_type, parameters, horizons_min, periods, test, variables, limits, file_sha256]
+      required: [kind, name, version, run_id, trained_at, dataset, source_type, parameters, horizons_min, periods, test, validation, variables, limits, file_sha256]
       properties:
         kind: { type: string, enum: [REFERENCE, MODEL] }
         name: { type: string }
@@ -661,6 +661,16 @@ components:
               gain: { type: number, description: "1 moins l'erreur du modèle sur celle de la persistance." }
               interval_95: { type: array, minItems: 2, maxItems: 2, items: { type: number } }
               mae_hgb_mph: { type: [number, "null"] }
+        validation:
+          type: object
+          description: "Erreur sur la période de **validation** par horizon (clé : minutes), en miles par heure, contre la persistance. Renseignée quand le test n'a pas été lu pour ce modèle (`test` est alors vide) ; ce n'est pas une erreur de test : elle a servi à choisir l'époque retenue."
+          additionalProperties:
+            type: object
+            required: [mae_model_mph, mae_persistence_mph, gain]
+            properties:
+              mae_model_mph: { type: number }
+              mae_persistence_mph: { type: number, description: "Déduite du gain : erreur du modèle / (1 moins le gain)." }
+              gain: { type: number, description: "1 moins l'erreur du modèle sur celle de la persistance." }
         variables: { type: array, items: { type: string } }
         limits: { type: array, items: { type: string } }
         file_sha256: { type: string }

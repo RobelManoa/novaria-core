@@ -34,6 +34,7 @@ const CARD: ModelCard = {
       mae_hgb_mph: 3.337,
     },
   },
+  validation: {},
   variables: ["vitesse des 12 derniers pas", "les 10 capteurs voisins"],
   limits: ["appris sur METR-LA seulement : ne sert que ce réseau"],
   file_sha256: "a".repeat(64),
@@ -124,6 +125,79 @@ describe("le modèle entraîné", () => {
     expect(await screen.findByText("Pas de modèle entraîné utilisable")).toBeVisible();
     expect(screen.getByText(/Aucun modèle entraîné/)).toBeVisible();
     expect(screen.queryByRole("region", { name: /Modèle entraîné :/ })).not.toBeInTheDocument();
+  });
+
+  describe("un modèle dont le test n'a pas été lu", () => {
+    const SANS_TEST: ModelCard = {
+      ...CARD,
+      trained_at: null,
+      variables: [],
+      periods: {
+        apprentissage: CARD.periods.apprentissage!,
+        validation: { start: "2012-05-23T07:00:00Z", end: "2012-06-10T03:30:00Z", steps: 5000 },
+        test: CARD.periods.test!,
+      },
+      test: {},
+      validation: {
+        "5": { mae_model_mph: 2.166, mae_persistence_mph: 2.717, gain: 0.203 },
+        "30": { mae_model_mph: 2.976, mae_persistence_mph: 4.011, gain: 0.258 },
+        "15": { mae_model_mph: 2.603, mae_persistence_mph: 3.35, gain: 0.223 },
+      },
+    };
+
+    async function fiche(card: ModelCard) {
+      serve([{ ...NETWORK, model: card }]);
+      render(<TrainedModel />);
+      return screen.findByRole("region", { name: /Modèle entraîné : reseau-spatio-temporel/ });
+    }
+
+    it("affiche l'erreur de validation, dite telle, et jamais « jugé sur le test »", async () => {
+      const region = await fiche(SANS_TEST);
+      expect(
+        within(region).getByRole("heading", {
+          name: "Son erreur sur la période de validation (le test n'a pas été lu)",
+        }),
+      ).toBeVisible();
+      expect(region).not.toHaveTextContent("jugé sur la période de test");
+      expect(region).not.toHaveTextContent("Son erreur sur la période de test");
+      expect(region).toHaveTextContent("Son test n'a pas été lu");
+      expect(region).toHaveTextContent("ce n'est pas une erreur de test");
+    });
+
+    it("liste les horizons dans l'ordre, sans colonne d'intervalle", async () => {
+      const region = await fiche(SANS_TEST);
+      expect(within(region).queryByRole("columnheader", { name: /Intervalle/ })).toBeNull();
+      const lignes = within(region).getAllByRole("row").slice(1);
+      expect(lignes.map((r) => r.textContent)).toEqual([
+        "5 min2,72 mph2,17 mph20,3 %",
+        "15 min3,35 mph2,60 mph22,3 %",
+        "30 min4,01 mph2,98 mph25,8 %",
+      ]);
+    });
+
+    it("dit ce que la fiche ne communique pas au lieu de laisser des sections vides", async () => {
+      const region = await fiche(SANS_TEST);
+      expect(region).toHaveTextContent("date non communiquée");
+      expect(region).toHaveTextContent("La fiche de ce modèle ne liste pas ses variables.");
+    });
+
+    it("sans aucun score, le dit et n'affiche pas de tableau", async () => {
+      const region = await fiche({ ...SANS_TEST, validation: {} });
+      expect(region).toHaveTextContent("ne contient aucun score");
+      expect(within(region).queryByRole("table")).toBeNull();
+      expect(region).not.toHaveTextContent("jugé sur la période de test");
+    });
+  });
+
+  it("un modèle avec test garde l'intervalle et le texte « jugé sur la période de test »", async () => {
+    serve([NETWORK]);
+    render(<TrainedModel />);
+    const region = await screen.findByRole("region", { name: /Modèle entraîné :/ });
+    expect(region).toHaveTextContent("jugé sur la période de test");
+    expect(within(region).getByRole("columnheader", { name: "Intervalle à 95 %" })).toBeVisible();
+    expect(
+      within(region).getByRole("heading", { name: "Son erreur sur la période de test" }),
+    ).toBeVisible();
   });
 
   it("explique le modèle : source, variables, erreur de test contre la persistance, limites", async () => {
@@ -247,7 +321,8 @@ describe("le modèle entraîné", () => {
     const fiche = await screen.findByRole("region", { name: /Modèle entraîné :/ });
     expect(fiche).toHaveTextContent("AUTRE_SOURCE");
     expect(fiche).toHaveTextContent("date non communiquée");
-    expect(within(fiche).queryAllByRole("row")).toHaveLength(1); // l'en-tête seul : aucun horizon jugé
+    expect(within(fiche).queryAllByRole("table")).toHaveLength(0); // aucun score : pas de tableau vide
+    expect(fiche).toHaveTextContent("ne contient aucun score");
     expect(await screen.findByText(/rien à comparer/)).toBeVisible();
   });
 });

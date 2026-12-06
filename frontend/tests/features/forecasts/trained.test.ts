@@ -3,10 +3,11 @@ import {
   defaultAsOf,
   fromInputValue,
   scoreForecasts,
+  scoreRows,
   toInputValue,
   worstSensors,
 } from "@/features/forecasts/trained";
-import type { SpeedForecastList } from "@/services/traitement";
+import type { ModelCard, SpeedForecastList } from "@/services/traitement";
 
 type Item = SpeedForecastList["items"][number];
 
@@ -78,5 +79,35 @@ describe("instant proposé à l'ouverture", () => {
   it("recule d'une heure pour que l'avenir à 30 minutes soit déjà mesuré", () => {
     expect(defaultAsOf("2012-06-27T23:55:00Z")).toBe("2012-06-27T22:55:00Z");
     expect(defaultAsOf("2012-06-28T00:10:00Z")).toBe("2012-06-27T23:10:00Z");
+  });
+});
+
+describe("scoreRows : ce que la fiche permet d'afficher", () => {
+  const base = { test: {}, validation: {} } as unknown as ModelCard;
+  const test = {
+    "30": { mae_model_mph: 3, mae_persistence_mph: 4, gain: 0.25, interval_95: [-1, -0.5] },
+  };
+  const validation = {
+    "30": { mae_model_mph: 3, mae_persistence_mph: 4, gain: 0.25 },
+    "5": { mae_model_mph: 2, mae_persistence_mph: 2.5, gain: 0.2 },
+  };
+
+  it("préfère le test, avec son intervalle", () => {
+    const { kind, rows } = scoreRows({ ...base, test, validation });
+    expect(kind).toBe("test");
+    expect(rows).toEqual([
+      { horizon: 30, persistence: 4, model: 3, gain: 0.25, interval: [-1, -0.5] },
+    ]);
+  });
+
+  it("sans test, rend la validation triée par horizon et sans intervalle", () => {
+    const { kind, rows } = scoreRows({ ...base, validation });
+    expect(kind).toBe("validation");
+    expect(rows.map((r) => r.horizon)).toEqual([5, 30]);
+    expect(rows.every((r) => r.interval === null)).toBe(true);
+  });
+
+  it("sans test ni validation, ne rend rien et ne l'invente pas", () => {
+    expect(scoreRows(base)).toEqual({ kind: "none", rows: [] });
   });
 });
