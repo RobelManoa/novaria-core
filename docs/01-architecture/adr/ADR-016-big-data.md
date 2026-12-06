@@ -14,6 +14,8 @@
 >
 > **Mise à jour du 15/11/2026 (DAT-08).** Le prototype est écrit et mesuré : [rapport](../../03-donnees/prototype-bigdata.md). Il suit le choix 4 : données simulées, PySpark local en conteneur, comparaison avec l'ETL Python, rapport « démontre / ne démontre pas ». La variante EMR Serverless reste décrite, non exécutée.
 
+> **Mise à jour du 06/12/2026.** Décision du binôme, **sans validation écrite du professeur** : le niveau reste « Prototype ciblé » et Hadoop n'est pas déployé. Raisons : le volume du PoC (simulateur et METR-LA 2012) ne justifie pas un cluster, Spark fonctionne seul en mode local, et la décision du 17/10/2026 précède le passage à l'exécution locale ([ADR-023](ADR-023-execution-locale-d-abord.md)). Un cluster Hadoop (plusieurs machines : HDFS, YARN) reste une cible documentée, non démontrée. À confirmer par écrit auprès du professeur.
+
 ## 1. Problème
 
 Le bloc BC05 cite Hadoop et Spark. Le volume simulé de Novaria Core (dizaines de messages par seconde) ne **nécessite** pas de traitement massif. Faut-il quand même une brique Big Data, laquelle, et que démontre-t-elle réellement ?

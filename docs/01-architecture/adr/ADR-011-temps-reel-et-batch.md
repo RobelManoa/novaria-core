@@ -3,7 +3,7 @@
 | Champ | Valeur |
 |---|---|
 | Date | 17/10/2026 |
-| Statut | Acceptée sous condition : validation par le professeur de l'exigence de temps réel (B-03) |
+| Statut | Acceptée sous condition : validation par le professeur de l'exigence de temps réel (B-03) ; **remplacée en partie par [ADR-033](ADR-033-flux-consommateurs-python-flink-prototype-isole.md) le 06/12/2026** : Flink n'est plus dans la plateforme, les consommateurs Python restent |
 | Décideurs | Daddy Luciano, Manoa Robel |
 | Validation du professeur | À demander |
 | Issues liées | MS-09, MS-10, MS-15, MS-16, DAT-09, DAT-04, DAT-05, DAT-06 |
