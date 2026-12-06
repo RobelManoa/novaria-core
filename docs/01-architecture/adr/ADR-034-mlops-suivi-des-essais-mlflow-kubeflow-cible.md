@@ -64,7 +64,7 @@ flowchart LR
 
 ## 5. Plan de repli
 
-Sans MLflow, présenter `model_runs`, les tableaux de `ml/evaluation/` et la lignée (`python3 scripts/dev/dev.py ml-registre lignee`). Le suivi maison remplit déjà les critères de IA-04 et IA-05.
+Sans MLflow, présenter `model_runs`, les tableaux de `ml/evaluation/` et la lignée (`python3 scripts/dev/dev.py ml-registre lignee <run>` ; Windows : `py -3 scripts/dev/dev.py ml-registre lignee <run>`). Le suivi maison remplit déjà les critères de IA-04 et IA-05.
 
 ## 6. Vérification
 
