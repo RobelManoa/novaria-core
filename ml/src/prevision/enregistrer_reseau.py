@@ -16,22 +16,24 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-import numpy as np
-import torch
-
 from entrainement import tracabilite
-from jeu_entrainement import catalogue as cat
 from jeu_entrainement.simulation import RACINE
-from prevision import entrainer_reseau as e
-from prevision.reseau import Reseau, adjacence
-from registre import format_reseau, importer_ia16
+from registre import importer_ia16
 from registre.__main__ import Configuration, registre
 
 JEU = RACINE / "data" / "datasets" / "metr-la" / "metr-la.h5"
 
 
 def construire(etat: Path, journal: dict) -> tuple[bytes, dict]:
-    """Le fichier du réseau (octets) et ses réglages, sans lire le test."""
+    """Le fichier du réseau (octets) et ses réglages, sans lire le test (PyTorch est demandé ici seulement)."""
+    import numpy as np
+    import torch
+
+    from jeu_entrainement import catalogue as cat
+    from prevision import entrainer_reseau as e
+    from prevision.reseau import Reseau, adjacence
+    from registre import format_reseau
+
     serie, brut, instants, parties, rempli, donnees = e._preparer()
     modele = Reseau(adjacence(donnees.profil), cache=e.CACHE)
     poids = np.load(etat, allow_pickle=False)

@@ -1,6 +1,6 @@
 """Démarrage du serveur MLflow du projet : trois rôles, aucun mot de passe par défaut (ADR-034).
 
-Rôles (authentification de base de MLflow 2.x, enrichie par l'extension `novaria_mlflow`, `--app-name novaria`) :
+Rôles (authentification de base de MLflow 2.x, enrichie par l'extension `serveur_mlflow`, `--app-name novaria`) :
 
 | compte | rôle | droits |
 |---|---|---|
@@ -67,7 +67,9 @@ def appeler(methode: str, chemin: str, compte: str, mot_de_passe: str, corps: di
         with urllib.request.urlopen(requete, timeout=5) as reponse:  # noqa: S310  adresse locale écrite dans ce fichier
             return reponse.status, reponse.read().decode()
     except urllib.error.HTTPError as erreur:
-        return erreur.code, erreur.read().decode("utf-8", "replace")
+        detail = erreur.read().decode("utf-8", "replace")
+        erreur.close()
+        return erreur.code, detail
 
 
 def creer_les_comptes(secrets: dict, attente_s: float = 120.0) -> None:

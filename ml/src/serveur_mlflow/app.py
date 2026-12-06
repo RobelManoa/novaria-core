@@ -4,7 +4,7 @@ Enregistrée sous le nom `novaria` dans le groupe `mlflow.app` (voir `pyproject.
 Les imports de MLflow et de Flask sont dans la fonction : le module se charge sans eux (essais, couverture).
 """
 
-from novaria_mlflow.regles import ecriture_refusee
+from serveur_mlflow.regles import ecriture_refusee
 
 
 def create_app(app=None):

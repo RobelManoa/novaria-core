@@ -2,14 +2,14 @@
 # et la lignée fonctionnent sans lui. Hors de docker-compose.yml de la racine : il ne démarre pas avec `make up`.
 #   python3 scripts/dev/dev.py mlflow up        (Windows : py -3 scripts/dev/dev.py mlflow up)   puis   http://127.0.0.1:5000
 # `dev.py mlflow up` complète .env avec trois mots de passe aléatoires (jamais affichés) et construit l'image du projet
-# (ml/mlops/Dockerfile : utilisateur sans droits, trois rôles). Le port n'est publié que sur 127.0.0.1.
+# (ml/mlops/Dockerfile : utilisateur sans droits, trois rôles ; code dans ml/src/serveur_mlflow/). Le port n'est publié que sur 127.0.0.1.
 name: novaria-mlflow
 
 services:
   mlflow:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: mlops/Dockerfile
     image: novaria-mlflow:2.16.2
     environment:
       MLFLOW_ADMIN_PASSWORD: ${MLFLOW_ADMIN_PASSWORD:?lancer dev.py mlflow up}

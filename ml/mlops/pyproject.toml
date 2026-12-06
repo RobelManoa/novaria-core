@@ -9,7 +9,7 @@ description = "Extension du serveur MLflow de Novaria Core (rÃ´le lecteur sans Ã
 requires-python = ">=3.9"
 
 [project.entry-points."mlflow.app"]
-novaria = "novaria_mlflow.app:create_app"
+novaria = "serveur_mlflow.app:create_app"
 
 [tool.setuptools]
-packages = ["novaria_mlflow"]
+packages = ["serveur_mlflow"]

@@ -25,7 +25,8 @@ MLOPS = RACINE / "ml" / "mlops"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mlflow_serveur as m  # noqa: E402
 
-spec = importlib.util.spec_from_file_location("entrypoint_mlflow", MLOPS / "entrypoint.py")
+ENTREE = RACINE / "ml" / "src" / "serveur_mlflow" / "entrypoint.py"
+spec = importlib.util.spec_from_file_location("entrypoint_mlflow", ENTREE)
 entree = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(entree)
 
@@ -70,8 +71,8 @@ class Fichiers(unittest.TestCase):
         self.assertIn("cap_drop", compose)
 
     def test_le_nom_de_l_extension_est_le_meme_partout(self):
-        self.assertIn('novaria = "novaria_mlflow.app:create_app"', (MLOPS / "pyproject.toml").read_text(encoding="utf-8"))
-        self.assertIn('"--app-name", "novaria"', (MLOPS / "entrypoint.py").read_text(encoding="utf-8"))
+        self.assertIn('novaria = "serveur_mlflow.app:create_app"', (MLOPS / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertIn('"--app-name", "novaria"', ENTREE.read_text(encoding="utf-8"))
 
 
 class Demarrage(unittest.TestCase):

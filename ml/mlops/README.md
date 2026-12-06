@@ -18,7 +18,7 @@ paramètres, métriques, état, empreintes et motif de rejet. Il n'envoie **aucu
 | 4. Voir la comparaison (compte `lecteur`, mot de passe dans `.env`) | http://127.0.0.1:5000 | http://127.0.0.1:5000 |
 | 5. Arrêter (le volume, donc les runs, est conservé) | `python3 scripts/dev/dev.py mlflow down` | `py -3 scripts/dev/dev.py mlflow down` |
 | Tout lancer d'un coup, MLflow compris (dossier commun) | `python3 lancer.py` | `py -3 lancer.py` |
-| Tests de l'export et de la règle du lecteur | `cd ml && python3 -m unittest tests.test_exporter_mlflow tests.test_regles_mlflow` | `cd ml ; py -3 -m unittest tests.test_exporter_mlflow tests.test_regles_mlflow` |
+| Tests de l'export, de la règle du lecteur et du démarrage du serveur | `cd ml && python3 -m unittest tests.test_exporter_mlflow tests.test_regles_mlflow tests.test_serveur_mlflow` | `cd ml ; py -3 -m unittest tests.test_exporter_mlflow tests.test_regles_mlflow tests.test_serveur_mlflow` |
 | Tests de `dev.py mlflow` (sans Docker) | `python3 -m unittest discover -s scripts/dev -p "test_mlflow_serveur.py"` | `py -3 -m unittest discover -s scripts/dev -p "test_mlflow_serveur.py"` |
 
 L'adresse peut venir de `MLFLOW_TRACKING_URI` ou de `--adresse` ; une adresse qui n'est pas `localhost`, `127.0.0.1` ou `::1` est refusée.
@@ -27,7 +27,7 @@ Relancer l'export ne crée pas de doublon : un run est reconnu par l'étiquette 
 ## 2. L'image du projet et ses trois rôles
 
 L'image est construite par `Dockerfile` à partir de l'image officielle `ghcr.io/mlflow/mlflow:v2.16.2` (épinglée). Elle ajoute un
-utilisateur sans droits (uid 10001, au lieu de root), l'authentification de base de MLflow et une extension (`novaria_mlflow/`).
+utilisateur sans droits (uid 10001, au lieu de root), l'authentification de base de MLflow et une extension (`ml/src/serveur_mlflow/`, dans la zone de code que mesure la CI).
 
 | Compte | Rôle | Droits | Utilisé par |
 |---|---|---|---|

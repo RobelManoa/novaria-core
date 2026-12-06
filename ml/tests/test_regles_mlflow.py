@@ -1,3 +1,4 @@
+# ruff: noqa: I001  (`tests.support` ajoute `ml/src` au chemin d'import : il doit rester avant les imports du projet)
 """Règle du rôle `lecteur` du serveur MLflow (ADR-034) : sans MLflow ni Flask.
 
     Linux   : cd ml && python3 -m unittest tests.test_regles_mlflow
@@ -6,15 +7,11 @@
 La règle est aussi essayée sur un vrai serveur : `python3 scripts/dev/dev.py mlflow essai` (Windows : `py -3 ...`).
 """
 
-import importlib
-import sys
 import unittest
 
-from tests import support
+from tests import support  # noqa: F401  chemins d'import
 
-sys.path.insert(0, str(support.RACINE_ML / "mlops"))
-regles = importlib.import_module("novaria_mlflow.regles")
-app = importlib.import_module("novaria_mlflow.app")
+from serveur_mlflow import app, regles
 
 
 class Lecteur(unittest.TestCase):
