@@ -68,8 +68,9 @@ class Plan(unittest.TestCase):
                                     git_sha=GIT, git_dirty=False, dataset_sha256=JEU, seed=42, created_at=T0)
         return run_id
 
-    def plan(self, run_id):
-        return ms.preparer(self.r.runs, self.magasin, run_id, self.sortie, depot=Path(self._tmp.name))
+    def plan(self, run_id, racine=None):
+        """Sans `racine`, un dépôt sans contrat de validation : les avertissements ne dépendent pas du dépôt qui lance les tests."""
+        return ms.preparer(self.r.runs, self.magasin, run_id, self.sortie, depot=Path(self._tmp.name), racine=racine or Path(self._tmp.name) / "sans-contrat")
 
     def test_un_reseau_sans_test_est_applicable_avec_des_avertissements_precis(self):
         p = self.plan(self.reseau(FICHE_SANS_TEST))
@@ -79,6 +80,29 @@ class Plan(unittest.TestCase):
         for attendu in ("aucun score de test", "jugé sur la période de test", "date d'entraînement", "variables"):
             self.assertIn(attendu, texte)
         self.assertTrue(any("aucun fichier n'est servi" in i for i in p.informations))
+
+    def contrat(self, texte: str) -> Path:
+        racine = Path(self._tmp.name) / "avec-contrat"
+        (racine / "contracts" / "openapi").mkdir(parents=True, exist_ok=True)
+        (racine / "contracts" / "openapi" / "traitement.openapi.yaml").write_text(texte, encoding="utf-8")
+        return racine
+
+    def test_un_contrat_qui_porte_la_validation_leve_les_deux_avertissements_sur_le_test(self):
+        run_id = self.reseau(FICHE_SANS_TEST)
+        racine = self.contrat("    ModelCard:\n      properties:\n        test: {}\n        validation:\n          type: object\n    SpeedNetwork:\n")
+        p = self.plan(run_id, racine)
+        texte = " ".join(p.avertissements)
+        self.assertNotIn("aucun score de test", texte)
+        self.assertNotIn("jugé sur la période de test", texte)
+        self.assertIn("date d'entraînement", texte, "ce que la fiche ne dit pas reste signalé")
+        self.assertTrue(any("ModelCard.validation" in i for i in p.informations))
+
+    def test_un_contrat_sans_validation_ou_illisible_garde_les_avertissements(self):
+        run_id = self.reseau(FICHE_SANS_TEST)
+        for texte in ("    ModelCard:\n      properties:\n        test: {}\n    SpeedNetwork:\n", "validation: ailleurs que dans ModelCard\n"):
+            with self.subTest(texte=texte[:20]):
+                self.assertIn("aucun score de test", " ".join(self.plan(run_id, self.contrat(texte)).avertissements))
+        self.assertFalse(ms.contrat_porte_la_validation(Path(self._tmp.name) / "absent"))
 
     def test_une_fiche_complete_n_a_aucun_avertissement(self):
         p = self.plan(self.reseau(FICHE_COMPLETE))

@@ -153,7 +153,7 @@ Le réseau spatio-temporel d'IA-16 a été **réentraîné le 06/12/2026** (10 �
 | Pas en service | le pointeur `en-service.json` n'est pas écrit, `prevision-metr-la-reseau.json` (le fichier que sert l'API) n'est pas écrit : l'API de prévision et la règle de seuils ne changent pas. `registre en-service` dit toujours « aucun modèle enregistré » |
 | Lignée | vérifiée avec `--jeu` : empreinte du fichier, manifeste, révision Git, empreinte SHA-256 de METR-LA recalculée ; 0 écart, 0 avertissement |
 | Garde du code | `promouvoir(..., en_service=False)` ; un réseau ne devient jamais le classificateur en service, un classificateur ne se promeut pas hors service |
-| Mise en service dans l'API | **préparée, non faite** : voir la section 9 |
+| Mise en service dans l'API | **préparée, non faite** : voir la section 9 (option B faite sur la branche `feature/prevision-fiche-validation`) |
 
 ## 9. Mise en service dans l'API de prévision : préparée, non faite (06/12/2026)
 
@@ -179,4 +179,10 @@ L'API lit `var/models/prevision-metr-la-reseau.json` (monté en lecture seule da
 | D. Ne pas servir ce modèle | l'API reste comme avant | aucun |
 
 Pour une fiche plus complète sans relire le test (date d'entraînement, variables), il faut **réenregistrer** le même réseau : le fichier enregistré est immuable.
+
+### Option B faite (06/12/2026, branche `feature/prevision-fiche-validation`, non fusionnée)
+
+L'API expose `ModelCard.validation` (erreur de validation par horizon à 5, 15 et 30 minutes ; l'erreur de la persistance se déduit du gain) et l'écran du modèle ne dit « jugé sur la période de test » que pour un modèle dont le test a été lu. Pour le réseau enregistré, l'API fournit (vérifié avec le code de l'API sur le vrai fichier) : 5 min 2,166 contre 2,717 mph (gain 20,3 %), 15 min 2,603 contre 3,350 (22,3 %), 30 min 2,976 contre 4,011 (25,8 %), `test` vide.
+
+Avec le contrat de cette branche, le plan réel ne garde que deux avertissements (pas de date d'entraînement, pas de liste de variables) ; avec le contrat de `main`, il en garde quatre. **Ordre** : fusionner la branche de l'écran, reconstruire l'API et le front-end (`dev.py up`), puis appliquer la mise en service. Appliquer avant afficherait l'ancien écran avec sa phrase inexacte.
 

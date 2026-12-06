@@ -21,6 +21,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from jeu_entrainement.simulation import RACINE
 from registre import documents, lignee
 from registre.registre import FORMAT_RESEAU, cle_du_modele
 from registre.runs import RunStore
@@ -62,7 +63,18 @@ def sha256(octets: bytes) -> str:
     return hashlib.sha256(octets).hexdigest()
 
 
-def preparer(runs: RunStore, objets: ObjectStore, run_id: str, dossier: Path, *, depot: Path | None = None) -> Plan:
+def contrat_porte_la_validation(racine: Path) -> bool:
+    """Vrai si le contrat de ce dépôt déclare `ModelCard.validation` : l'API et l'écran savent alors afficher la validation, dite telle."""
+    try:
+        texte = (racine / "contracts" / "openapi" / "traitement.openapi.yaml").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    debut = texte.find("    ModelCard:")
+    fin = texte.find("    SpeedNetwork:", debut)
+    return debut >= 0 and fin > debut and "        validation:" in texte[debut:fin]
+
+
+def preparer(runs: RunStore, objets: ObjectStore, run_id: str, dossier: Path, *, depot: Path | None = None, racine: Path | None = None) -> Plan:
     """Le plan : tout ce qui se vérifie sans rien écrire."""
     plan = Plan(run_id)
     run = runs.obtenir(documents.valider_run_id(run_id))
@@ -98,7 +110,14 @@ def preparer(runs: RunStore, objets: ObjectStore, run_id: str, dossier: Path, *,
         plan.informations.append(f"un fichier est déjà servi : {sha256(actuel.read_bytes())[:16]}… ; il serait gardé (« {plan.fichier}{SUFFIXE_PRECEDENT} »)")
     else:
         plan.informations.append("aucun fichier n'est servi aujourd'hui : l'API répond « aucun modèle entraîné » pour ce réseau")
-    plan.avertissements += fiche_lue_par_l_api(meta)
+    avertissements = fiche_lue_par_l_api(meta)
+    if contrat_porte_la_validation(racine or RACINE):
+        # Le contrat de ce dépôt sait montrer la validation (option B du 06/12/2026) : le tableau vide et la phrase « jugé sur le test »
+        # ne se produisent plus, à condition que l'API et le front-end en marche soient ceux de ce code (`dev.py up` les reconstruit).
+        plan.informations.append("contrat ModelCard.validation présent : l'écran affichera l'erreur de validation, dite telle, sans « jugé sur le test » ; "
+                                 "reconstruire l'API et le front-end en marche (`dev.py up`)")
+        avertissements = [a for a in avertissements if "aucun score de test" not in a and "jugé sur la période de test" not in a]
+    plan.avertissements += avertissements
     return plan
 
 
@@ -112,7 +131,7 @@ def fiche_lue_par_l_api(meta: dict) -> list[str]:
     if not meta.get("entraine_le"):
         avertissements.append("la fiche n'a pas de date d'entraînement : « date non communiquée »")
     if not meta.get("variables"):
-        avertissements.append("la fiche ne liste pas les variables : la section « Ce qu'il regarde » sera vide")
+        avertissements.append("la fiche ne liste pas les variables : la section « Ce qu'il regarde » sera vide, ou dira que la fiche ne les liste pas (écran adapté)")
     return avertissements
 
 
