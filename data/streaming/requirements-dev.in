@@ -1,0 +1,2 @@
+# Outils de test du prototype de flux temps réel (DAT-09) : mesure de la couverture (job « streaming » de la CI).
+coverage>=7.6,<8.0

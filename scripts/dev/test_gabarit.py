@@ -47,7 +47,7 @@ CODE_PARTAGE = ["app/core/redaction.py", "app/core/unhandled.py", "app/core/erro
                 "app/api/security.py", "app/core/metrics.py", "tests/unit/test_metrics.py"]
 PAS_UNE_COPIE = {"app/core/errors.py": {"traitement"}}
 JOBS_OBLIGATOIRES = {"backend", "frontend", "gitleaks", "snyk", "docker", "sonarqube"}
-JOBS_D_APPUI = {"services", "service", "etl", "ml", "bigdata"}  # découverte des services, matrice (MS-05) et tests de data/etl, voir test_ci.py
+JOBS_D_APPUI = {"services", "service", "etl", "ml", "bigdata", "streaming"}  # découverte des services, matrice (MS-05) et tests de data/etl, voir test_ci.py
 
 
 def lire(chemin: str) -> str:

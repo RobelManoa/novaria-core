@@ -162,6 +162,23 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: coverage-bigdata, path: data/bigdata/coverage.xml }
 
+  # Prototype de flux temps réel (data/streaming, DAT-09) : tests sans Docker ni réseau (Docker et Flink sont remplacés par des faux),
+  # couverture remise à SonarQube (data/streaming/coverage.xml). Job d'appui : seul « sonarqube » l'attend, aucun contrôle obligatoire
+  # ne change de nom. Aucune dépendance d'exécution : seul coverage s'installe, avec ses empreintes.
+  streaming:
+    if: ${{ github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: data/streaming } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: "data/streaming/requirements*.txt" }
+      - run: pip install --require-hashes -r requirements-dev.txt
+      - run: coverage run --source=streaming -m unittest discover -s tests -t .
+      - run: coverage xml -o coverage.xml
+      - uses: actions/upload-artifact@v7
+        with: { name: coverage-streaming, path: data/streaming/coverage.xml }
+
   gitleaks:
     if: ${{ github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
@@ -230,7 +247,7 @@ jobs:
 
   sonarqube:
     if: ${{ github.event_name != 'schedule' }}
-    needs: [backend, frontend, etl, ml, bigdata]
+    needs: [backend, frontend, etl, ml, bigdata, streaming]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -251,6 +268,8 @@ jobs:
         with: { name: coverage-ml, path: ml }
       - uses: actions/download-artifact@v8
         with: { name: coverage-bigdata, path: data/bigdata }
+      - uses: actions/download-artifact@v8
+        with: { name: coverage-streaming, path: data/streaming }
       - uses: SonarSource/sonarqube-scan-action@v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

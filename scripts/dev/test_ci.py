@@ -28,7 +28,7 @@ except ImportError:  # pragma: no cover - dépend du poste
 RACINE = Path(__file__).resolve().parents[2]
 CI = RACINE / ".github" / "workflows" / "ci.yml"
 OBLIGATOIRES = {"backend", "frontend", "gitleaks", "snyk", "docker", "sonarqube"}
-JOBS_D_APPUI = {"services", "service", "etl", "ml", "bigdata"}  # découverte, matrice, tests de data/etl et du prototype data/bigdata : pas des contrôles obligatoires
+JOBS_D_APPUI = {"services", "service", "etl", "ml", "bigdata", "streaming"}  # découverte, matrice, tests de data/etl et des prototypes data/bigdata et data/streaming : pas des contrôles obligatoires
 BASH = shutil.which("bash")
 JQ = shutil.which("jq")
 
@@ -229,7 +229,7 @@ class SonarRecoitLaCouvertureDeTousLesServices(unittest.TestCase):
         cls.doc = charger()
 
     def test_sonarqube_attend_backend_frontend_et_etl(self):
-        self.assertEqual(sorted(self.doc["jobs"]["sonarqube"]["needs"]), ["backend", "bigdata", "etl", "frontend", "ml"])
+        self.assertEqual(sorted(self.doc["jobs"]["sonarqube"]["needs"]), ["backend", "bigdata", "etl", "frontend", "ml", "streaming"])
 
     def test_le_job_etl_mesure_la_couverture_de_data_etl_et_la_depose(self):
         job = self.doc["jobs"]["etl"]
@@ -245,8 +245,23 @@ class SonarRecoitLaCouvertureDeTousLesServices(unittest.TestCase):
                               if str(e.get("uses", "")).startswith("actions/download-artifact") and e["with"].get("name") == "coverage-etl")
         self.assertEqual(telechargement["path"], "data/etl")
         sonar = (RACINE / "sonar-project.properties").read_text(encoding="utf-8")
-        self.assertIn("sonar.python.coverage.reportPaths=services/*/coverage.xml,data/etl/coverage.xml,ml/coverage.xml,data/bigdata/coverage.xml", sonar)
+        self.assertIn("sonar.python.coverage.reportPaths=services/*/coverage.xml,data/etl/coverage.xml,ml/coverage.xml,data/bigdata/coverage.xml,data/streaming/coverage.xml", sonar)
         self.assertRegex(sonar, r"(?m)^sonar\.sources=.*,data,")
+
+    def test_le_job_streaming_mesure_la_couverture_du_prototype_avec_des_dependances_a_empreintes_et_la_depose(self):
+        job = self.doc["jobs"]["streaming"]
+        self.assertEqual(job["defaults"]["run"]["working-directory"], "data/streaming")
+        commandes = [str(e.get("run", "")) for e in job["steps"]]
+        self.assertTrue(any("coverage run --source=streaming" in c and "unittest discover -s tests -t ." in c for c in commandes))
+        self.assertTrue(any("coverage xml -o coverage.xml" in c for c in commandes))
+        installations = [c for c in commandes if "pip install" in c]
+        self.assertEqual(len(installations), 1)
+        self.assertIn("--require-hashes", installations[0], "aucune dépendance sans empreinte")
+        self.assertIn("requirements-dev.txt", installations[0])
+        depot = next(e["with"] for e in job["steps"] if str(e.get("uses", "")).startswith("actions/upload-artifact"))
+        self.assertEqual((depot["name"], depot["path"]), ("coverage-streaming", "data/streaming/coverage.xml"))
+        telechargement = next(e["with"] for e in self.doc["jobs"]["sonarqube"]["steps"] if e.get("with", {}).get("name") == "coverage-streaming")
+        self.assertEqual(telechargement["path"], "data/streaming", "Sonar retrouve le rapport là où il le cherche")
 
     def test_le_job_ml_mesure_la_couverture_de_ml_avec_des_dependances_a_empreintes_et_la_depose(self):
         job = self.doc["jobs"]["ml"]
