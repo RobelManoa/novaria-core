@@ -427,6 +427,16 @@ export interface components {
             };
             /** Format: date-time */
             trained_at: string | null;
+            /** @description Erreur sur la période de **validation** par horizon (clé : minutes), en miles par heure, contre la persistance. Renseignée quand le test n'a pas été lu pour ce modèle (`test` est alors vide) ; ce n'est pas une erreur de test : elle a servi à choisir l'époque retenue. */
+            validation: {
+                [key: string]: {
+                    /** @description 1 moins l'erreur du modèle sur celle de la persistance. */
+                    gain: number;
+                    mae_model_mph: number;
+                    /** @description Déduite du gain : erreur du modèle / (1 moins le gain). */
+                    mae_persistence_mph: number;
+                };
+            };
             variables: string[];
             version: string;
         };
