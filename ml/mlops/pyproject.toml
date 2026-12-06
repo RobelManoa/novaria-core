@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "novaria-mlflow"
+version = "1.0.0"
+description = "Extension du serveur MLflow de Novaria Core (rôle lecteur sans écriture)"
+requires-python = ">=3.9"
+
+[project.entry-points."mlflow.app"]
+novaria = "novaria_mlflow.app:create_app"
+
+[tool.setuptools]
+packages = ["novaria_mlflow"]

@@ -547,8 +547,52 @@ def cmd_ml_registre(args: argparse.Namespace) -> int:
         print("ml/.venv est absent : lancer d'abord « ml-env » (pymongo et scikit-learn y sont installés avec leurs empreintes).", file=sys.stderr)
         return 2
     require_env()
-    environment = {**os.environ, "MONGO_URL": mongo_url(etl_environment(), "svc_ml", "MONGO_PASSWORD_ML"), "PYTHONUTF8": "1"}
+    env = etl_environment()
+    environment = {**os.environ, "MONGO_URL": mongo_url(env, "svc_ml", "MONGO_PASSWORD_ML"), "PYTHONUTF8": "1"}
+    if args.commande == "exporter-mlflow" and env.get("MLFLOW_TRAINER_PASSWORD"):  # le compte d'entraînement du serveur de suivi (ADR-034)
+        environment.update({"MLFLOW_TRACKING_USERNAME": "entrainement", "MLFLOW_TRACKING_PASSWORD": env["MLFLOW_TRAINER_PASSWORD"],
+                            "MLFLOW_TRACKING_URI": os.environ.get("MLFLOW_TRACKING_URI", f"http://127.0.0.1:{env.get('MLFLOW_PORT', '5000')}")})
     return subprocess.run([str(ml_python()), str(ML_REGISTRE), args.commande, *args.options], cwd=ROOT, env=environment, check=False).returncode
+
+
+MLFLOW_COMPOSE = ROOT / "ml" / "mlops" / "compose.yml"
+
+
+def cmd_mlflow(args: argparse.Namespace) -> int:
+    """Serveur de suivi MLflow local (ADR-034) : up (mots de passe dans .env, image du projet), down, etat, essai (droits des trois comptes)."""
+    import mlflow_serveur
+
+    require_docker()
+    require_env()
+    contenu = ENV_FILE.read_text(encoding="utf-8")
+    port = parse_env(contenu).get("MLFLOW_PORT", "5000")
+    adresse = f"http://127.0.0.1:{port}"
+    base = ["docker", "compose", "-f", str(MLFLOW_COMPOSE), "--env-file", str(ENV_FILE)]
+    if args.action == "up":
+        nouveau, ajoutees = mlflow_serveur.completer_env(contenu)
+        if ajoutees:
+            descripteur = os.open(ENV_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(descripteur, "w", encoding="utf-8", newline="\n") as fichier:
+                fichier.write(nouveau)
+            print(f"{ENV_FILE.name} complété : {', '.join(ajoutees)} (valeurs aléatoires, non affichées).")
+        code = subprocess.run([*base, "up", "-d", "--build", "--wait"], cwd=ROOT, check=False).returncode
+        if code == 0:
+            print(f"Serveur MLflow : {adresse}  (comptes : admin, entrainement, lecteur ; mots de passe dans {ENV_FILE.name})")
+        return code
+    if args.action == "down":
+        return subprocess.run([*base, "down"], cwd=ROOT, check=False).returncode  # sans -v : le volume (les runs) est conservé
+    if args.action == "etat":
+        return subprocess.run([*base, "ps"], cwd=ROOT, check=False).returncode
+    env = parse_env(contenu)
+    if not all(env.get(v) for v in mlflow_serveur.COMPTES.values()):
+        print("Mots de passe MLflow absents de .env : lancer d'abord `mlflow up`.", file=sys.stderr)
+        return 2
+    echecs = 0
+    for nom, attendu, obtenu in mlflow_serveur.essais_de_roles(adresse, env):
+        print(f"  {'ok  ' if attendu == obtenu else 'ÉCART'} {nom} : attendu {attendu}, obtenu {obtenu}")
+        echecs += attendu != obtenu
+    print("Droits conformes." if not echecs else f"{echecs} écart(s) : voir ci-dessus.")
+    return 1 if echecs else 0
 
 
 def cmd_ml_registre_essai(_: argparse.Namespace) -> int:
@@ -608,14 +652,17 @@ def rpa_command(args: argparse.Namespace, env_values: dict[str, str], robot_inst
     """Commande du robot : la suite Robot Framework si elle est installée (et sans --sans-robot), sinon le paquet seul."""
     gateway = env_values.get("GATEWAY_PORT", "8000")
     api = args.api or f"http://127.0.0.1:{gateway}"
+    derive = getattr(args, "type", "hebdomadaire") == "derive"  # second processus : dérive et alertes de courte durée (ADR-019)
     if robot_installed and not args.sans_robot:
         command = [sys.executable, "-m", "robot", "--outputdir", str(ROOT / "var" / "rpa"),
                    "--variable", f"API:{api}", "--variable", f"DOSSIER:{REPORTS_DIR}"]
         for name, value in (("DEBUT", args.debut), ("FIN", args.fin)):
             if value:
                 command += ["--variable", f"{name}:{value}"]
-        return [*command, str(RPA_DIR / "rapport_hebdomadaire.robot")]
+        return [*command, str(RPA_DIR / ("rapport_derive.robot" if derive else "rapport_hebdomadaire.robot"))]
     command = [sys.executable, "-m", "rapport", "--api", api, "--dossier", str(REPORTS_DIR)]
+    if derive:
+        command += ["--type", "derive"]
     for option, value in (("--debut", args.debut), ("--fin", args.fin)):
         if value:
             command += [option, value]
@@ -1948,9 +1995,11 @@ def build_parser() -> argparse.ArgumentParser:
     sumo.add_argument("--pile", action="store_true", help="rejouer : publier aussi sur la collecte (la pile doit tourner : dev.py up)")
     prevision = add("ml-prevision", cmd_ml_prevision, "prévision de vitesse (IA-10) : telecharger et verifier METR-LA (empreinte SHA-256, sans ml-env), evaluer (environ 5 minutes ; nécessite ml-env)")
     prevision.add_argument("etape", choices=ML_PREVISION_ETAPES, help="telecharger : metr-la.h5 (57 Mo) ; verifier : taille et SHA-256 ; evaluer : ml/evaluation/prevision*.{json,md}")
-    registre = add("ml-registre", cmd_ml_registre, "registre des modèles (IA-04) : importer-ia03, lister, en-service, lignee <run> [--jeu], charger ; nécessite la pile (db-up) et ml-env")
+    registre = add("ml-registre", cmd_ml_registre, "registre des modèles (IA-04) : importer-ia03, lister, en-service, lignee <run> [--jeu], charger, exporter-mlflow [--adresse] ; nécessite la pile (db-up) et ml-env")
     registre.add_argument("commande", choices=ML_REGISTRE_COMMANDES)
     registre.add_argument("options", nargs=argparse.REMAINDER, help="arguments de la commande (lignee <run> --jeu)")
+    mlflow = add("mlflow", cmd_mlflow, "serveur de suivi MLflow local (ADR-034, 127.0.0.1:5000) : up (mots de passe dans .env, image ml/mlops), down, etat, essai (droits des trois comptes) ; nécessite Docker")
+    mlflow.add_argument("action", choices=("up", "down", "etat", "essai"))
     add("ml-registre-essai", cmd_ml_registre_essai, "tests du registre contre un MongoDB jetable (projet Compose à part, supprimé ensuite) ; nécessite Docker et ml-env")
     pipeline = add("ml-pipeline", cmd_ml_pipeline, "pipeline MLSecOps (IA-05) : evaluer, porte (bloque un modèle sous le seuil), enregistrer, ou tout ; code 1 si la porte est fermée")
     pipeline.add_argument("etape", nargs="?", default="tout", choices=ML_PIPELINE_ETAPES)
@@ -1970,6 +2019,8 @@ def build_parser() -> argparse.ArgumentParser:
     rpa.add_argument("--fin", metavar="AAAA-MM-JJ", help="fin exclue (début + 7 jours par défaut)")
     rpa.add_argument("--api", help="adresse de la passerelle (http://127.0.0.1:<GATEWAY_PORT> par défaut)")
     rpa.add_argument("--sans-robot", action="store_true", help="lance le paquet Python seul, sans Robot Framework")
+    rpa.add_argument("--type", choices=("hebdomadaire", "derive"), default="hebdomadaire",
+                     help="derive : second processus (ADR-019), rapport de dérive des indicateurs et d'alertes de courte durée")
     drift = add("drift-check", cmd_drift_check, "script de dérive : compare les entrées de l'exécution la plus récente à une référence (code 1 : dérive)")
     drift.add_argument("--reference-run", metavar="RUN_ID", help="exécution de référence (DRIFT_REFERENCE_RUN_ID par défaut)")
     drift.add_argument("--current-run", metavar="RUN_ID", help="exécution courante (la plus récente par défaut)")

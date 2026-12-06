@@ -227,7 +227,12 @@ class CollectionFactice:
 
     @staticmethod
     def _filtre(document, filtre):
-        return all(document.get(cle) == valeur for cle, valeur in filtre.items())
+        def vrai(cle, valeur):
+            if isinstance(valeur, dict) and "$ne" in valeur:
+                return document.get(cle) != valeur["$ne"]
+            return document.get(cle) == valeur
+
+        return all(vrai(cle, valeur) for cle, valeur in filtre.items())
 
     def find_one(self, filtre, projection=None):
         return next((dict(d) for d in self.documents if self._filtre(d, filtre)), None)
@@ -328,6 +333,14 @@ class ContratRunStore:
         self.assertEqual(s.dernier_en_service()["run_id"], "r1")
         self.assertTrue(s.mettre_a_jour("r2", {"registered_at": T0 + timedelta(minutes=20)}, statut_attendu="registered"))
         self.assertEqual(s.dernier_en_service()["run_id"], "r2")  # remise en service : le plus récent gagne
+
+    def test_le_dernier_en_service_peut_exclure_un_format(self):
+        s = self.creer()
+        s.inserer(self.enregistre("classif", 1, registered=5))
+        s.inserer({**self.enregistre("reseau", 2, registered=10), "model_format": "autre-format"})
+        self.assertEqual(s.dernier_en_service()["run_id"], "reseau")
+        self.assertEqual(s.dernier_en_service(exclure_format="autre-format")["run_id"], "classif")
+        self.assertEqual(s.dernier_en_service(exclure_format="f")["run_id"], "reseau")
 
 
 class TestMemoireRunStore(ContratRunStore, unittest.TestCase):
