@@ -153,13 +153,13 @@ Le réseau spatio-temporel d'IA-16 a été **réentraîné le 06/12/2026** (10 �
 | Pas en service | le pointeur `en-service.json` n'est pas écrit, `prevision-metr-la-reseau.json` (le fichier que sert l'API) n'est pas écrit : l'API de prévision et la règle de seuils ne changent pas. `registre en-service` dit toujours « aucun modèle enregistré » |
 | Lignée | vérifiée avec `--jeu` : empreinte du fichier, manifeste, révision Git, empreinte SHA-256 de METR-LA recalculée ; 0 écart, 0 avertissement |
 | Garde du code | `promouvoir(..., en_service=False)` ; un réseau ne devient jamais le classificateur en service, un classificateur ne se promeut pas hors service |
-| Mise en service dans l'API | **préparée, non faite** : voir la section 9 (option B faite sur la branche `feature/prevision-fiche-validation`) |
+| Mise en service dans l'API | **préparée, non faite** : voir la section 9 (l'écran de validation est dans `main`, #312) |
 
 ## 9. Mise en service dans l'API de prévision : préparée, non faite (06/12/2026)
 
 L'API lit `var/models/prevision-metr-la-reseau.json` (monté en lecture seule dans le conteneur `traitement`) ; **ce fichier n'existe pas aujourd'hui** : l'API répond « aucun modèle entraîné » pour METR-LA. Le plan du réseau enregistré, calculé sans rien écrire sur la vraie pile :
 
-| Point | Résultat du plan réel |
+| Point | Résultat du plan réel (avec l'écran d'avant la PR #312) |
 |---|---|
 | Lignée | 0 écart ; empreinte du fichier = celle de `model_runs` |
 | Ce que l'API afficherait | `file_sha256 = 35daf2169193ae96…`, celui de `model_runs` (la copie est octet pour octet) |
@@ -169,20 +169,20 @@ L'API lit `var/models/prevision-metr-la-reseau.json` (monté en lecture seule da
 
 `mettre-en-service-prevision --appliquer` refuse tant que ces avertissements ne sont pas acceptés (`--accepter-les-avertissements`) : la copie est atomique, garde le fichier précédent, et `retablir-prevision` revient en arrière. Aucun redémarrage n'est nécessaire (l'API relit le fichier quand il change).
 
-**Décision à prendre avant d'appliquer** (aucune n'est prise) :
+**Décision prise le 06/12/2026 : option B** (l'écran de validation est livré, PR #312). Les quatre options étudiées :
 
 | Option | Effet | Coût |
 |---|---|---|
 | A. Servir tel quel, en connaissance de cause | l'écran affiche un modèle sans erreur de test et une phrase inexacte | une phrase fausse affichée : déconseillé |
-| B. Adapter le front-end : sans score de test, afficher « erreur sur la validation » et ne pas dire « jugé sur le test » ; l'API expose une section `validation` | l'écran est vrai | code front-end et API, types générés, tests |
+| **B. Adapter le front-end (choisie, faite)** : sans score de test, afficher « erreur sur la validation » et ne pas dire « jugé sur le test » ; l'API expose une section `validation` | l'écran est vrai | code front-end et API, types générés, tests |
 | C. Relire le test (4ᵉ lecture) pour ce modèle et réenregistrer une fiche complète | l'écran garde son texte | le test de METR-LA n'est plus un test : l'écart est à dire |
 | D. Ne pas servir ce modèle | l'API reste comme avant | aucun |
 
-Pour une fiche plus complète sans relire le test (date d'entraînement, variables), il faut **réenregistrer** le même réseau : le fichier enregistré est immuable.
+Pour une fiche plus complète (date d'entraînement, variables) sans relire le test (date d'entraînement, variables), il faut **réenregistrer** le même réseau : le fichier enregistré est immuable.
 
-### Option B faite (06/12/2026, branche `feature/prevision-fiche-validation`, non fusionnée)
+### Option B faite (06/12/2026, PR #312, dans `main`)
 
 L'API expose `ModelCard.validation` (erreur de validation par horizon à 5, 15 et 30 minutes ; l'erreur de la persistance se déduit du gain) et l'écran du modèle ne dit « jugé sur la période de test » que pour un modèle dont le test a été lu. Pour le réseau enregistré, l'API fournit (vérifié avec le code de l'API sur le vrai fichier) : 5 min 2,166 contre 2,717 mph (gain 20,3 %), 15 min 2,603 contre 3,350 (22,3 %), 30 min 2,976 contre 4,011 (25,8 %), `test` vide.
 
-Avec le contrat de cette branche, le plan réel ne garde que deux avertissements (pas de date d'entraînement, pas de liste de variables) ; avec le contrat de `main`, il en garde quatre. **Ordre** : fusionner la branche de l'écran, reconstruire l'API et le front-end (`dev.py up`), puis appliquer la mise en service. Appliquer avant afficherait l'ancien écran avec sa phrase inexacte.
+Avec ce contrat, le plan réel ne garde que deux avertissements (pas de date d'entraînement, pas de liste de variables) ; avec un contrat antérieur, il en garde quatre. **Ordre** : reconstruire l'API et le front-end avec ce code (`dev.py up`), puis appliquer la mise en service. Appliquer avant afficherait l'ancien écran, resté en marche, avec sa phrase inexacte.
 
