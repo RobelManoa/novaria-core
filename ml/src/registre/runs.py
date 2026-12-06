@@ -24,7 +24,7 @@ class RunStore(Protocol):
     def obtenir(self, run_id: str) -> dict | None: ...
     def lister(self, status: str | None = None) -> list[dict]: ...
     def mettre_a_jour(self, run_id: str, champs: dict, *, statut_attendu: str) -> bool: ...
-    def dernier_en_service(self) -> dict | None: ...
+    def dernier_en_service(self, exclure_format: str | None = None) -> dict | None: ...
 
 
 class MemoireRunStore:
@@ -54,8 +54,8 @@ class MemoireRunStore:
         self.documents[run_id] = suite
         return True
 
-    def dernier_en_service(self) -> dict | None:
-        enregistres = [d for d in self.documents.values() if d["status"] == REGISTERED]
+    def dernier_en_service(self, exclure_format: str | None = None) -> dict | None:
+        enregistres = [d for d in self.documents.values() if d["status"] == REGISTERED and d["model_format"] != exclure_format]
         return copy.deepcopy(max(enregistres, key=lambda d: (d["registered_at"], d["created_at"]))) if enregistres else None
 
 
@@ -103,8 +103,9 @@ class MongoRunStore:
         resultat = self.collection.update_one({"run_id": run_id, "status": statut_attendu}, {"$set": champs})
         return resultat.matched_count == 1
 
-    def dernier_en_service(self) -> dict | None:
-        trouves = list(self.collection.find({"status": REGISTERED}, {"_id": 0}).sort([("registered_at", -1), ("created_at", -1)]).limit(1))
+    def dernier_en_service(self, exclure_format: str | None = None) -> dict | None:
+        filtre = {"status": REGISTERED} if exclure_format is None else {"status": REGISTERED, "model_format": {"$ne": exclure_format}}
+        trouves = list(self.collection.find(filtre, {"_id": 0}).sort([("registered_at", -1), ("created_at", -1)]).limit(1))
         return trouves[0] if trouves else None
 
 
@@ -176,6 +177,6 @@ class FichierRunStore:
         self._ecrire(chemin, suite, exclusif=False)
         return True
 
-    def dernier_en_service(self) -> dict | None:
-        enregistres = self.lister(REGISTERED)
+    def dernier_en_service(self, exclure_format: str | None = None) -> dict | None:
+        enregistres = [d for d in self.lister(REGISTERED) if d["model_format"] != exclure_format]
         return max(enregistres, key=lambda d: (d["registered_at"], d["created_at"])) if enregistres else None

@@ -5,6 +5,7 @@ rend ce qui est **vérifié**, ce qui est **faux** (écarts), ce qui est **doute
 l'être** (non vérifié) : une chaîne qu'on n'a pas contrôlée n'est pas déclarée bonne.
 """
 
+import hashlib
 import json
 import subprocess
 from dataclasses import dataclass, field
@@ -14,7 +15,7 @@ from jeu_entrainement import integrite
 from jeu_entrainement.simulation import RACINE
 from registre import documents
 from registre.format_lineaire import NOM as FORMAT
-from registre.registre import POINTEUR, cle_du_manifeste, cle_du_modele
+from registre.registre import FORMAT_RESEAU, POINTEUR, cle_du_manifeste, cle_du_modele
 from stockage import ObjectStore, StockageErreur, sha256
 
 
@@ -73,8 +74,8 @@ def _verifier_le_modele(run: dict, objets: ObjectStore, resultat: Lignee) -> Non
         resultat.verifie.append("le fichier du modèle a l'empreinte SHA-256 enregistrée dans model_runs")
     else:
         resultat.ecarts.append("le fichier du modèle n'a pas l'empreinte enregistrée dans model_runs (altéré ou remplacé)")
-    if run.get("model_format") != FORMAT:
-        resultat.ecarts.append(f"format {run.get('model_format')!r} : seul {FORMAT} se charge")
+    if run.get("model_format") not in (FORMAT, FORMAT_RESEAU):
+        resultat.ecarts.append(f"format {run.get('model_format')!r} : seuls {FORMAT} et {FORMAT_RESEAU} se chargent")
     if run.get("model_uri") != f"local:{cle_du_modele(run_id)}":
         resultat.ecarts.append(f"model_uri {run.get('model_uri')!r} différent de l'emplacement du modèle")
     differences = [nom for nom in ("run_id", "git_sha", "dataset_sha256", "seed", "model_sha256", "model_format")
@@ -88,7 +89,9 @@ def _verifier_le_modele(run: dict, objets: ObjectStore, resultat: Lignee) -> Non
     except (StockageErreur, ValueError):
         pointeur = {}
     resultat.chaine["en_service"] = pointeur.get("run_id") == run_id
-    if not resultat.chaine["en_service"]:
+    if run.get("model_format") == FORMAT_RESEAU:  # le réseau de prévision n'est jamais le classificateur en service : ce n'est pas un doute
+        resultat.verifie.append("réseau de prévision : il n'est pas le classificateur « en service » (le pointeur ne le désigne pas, par construction)")
+    elif not resultat.chaine["en_service"]:
         resultat.avertissements.append("ce modèle n'est pas celui que désigne le pointeur « en service »")
 
 
@@ -109,6 +112,15 @@ def _verifier_le_code(run: dict, depot: Path, resultat: Lignee) -> None:
 def _verifier_le_jeu(run: dict, jeu: Path | None, resultat: Lignee) -> None:
     if jeu is None:
         resultat.non_verifie.append("jeu de données non fourni : son empreinte n'a pas été recalculée (--jeu)")
+        return
+    if run.get("dataset_id") == "metr-la":  # un fichier unique, pas un dossier avec manifeste : on recalcule son empreinte
+        fichier = RACINE / "data" / "datasets" / "metr-la" / "metr-la.h5"
+        if not fichier.is_file():
+            resultat.non_verifie.append(f"METR-LA absent du disque ({fichier.relative_to(RACINE)}) : son empreinte n'a pas été recalculée")
+        elif hashlib.sha256(fichier.read_bytes()).hexdigest() == run["dataset_sha256"]:
+            resultat.verifie.append("le fichier METR-LA du disque est celui de l'entraînement (SHA-256 recalculé)")
+        else:
+            resultat.ecarts.append("jeu : le fichier METR-LA du disque n'a pas l'empreinte de l'entraînement")
         return
     ecarts = integrite.verifier(jeu, run["dataset_sha256"])
     if ecarts:

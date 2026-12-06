@@ -748,7 +748,7 @@ La table suit le schéma `User` du contrat : `user_id`, `username`, `role`, `is_
 | Seuils et durées de l'hystérésis | Valeurs de départ de la section 7.1 | `cadrage-ml.md` (IA-01) après un premier run |
 | Retard autorisé (30 s), délai de désordre (10 s) | Valeurs de départ ([ADR-011](../01-architecture/adr/ADR-011-temps-reel-et-batch.md)) | Mesure (MS-15) |
 | Vitesse en circulation fluide des données réelles | Estimée par un quantile des vitesses nocturnes | Fiche de provenance de chaque jeu |
-| Jours fériés | Non chargés (`is_holiday` faux) | DAT-10, si le jeu de données le justifie |
+| Jours fériés | Non chargés (`is_holiday` faux) | Hors périmètre du PoC (décision du 04/12/2026) ; à rouvrir seulement si un jeu couvre plusieurs semaines |
 | Durée de conservation de `raw_events` (14 jours) | Valeur de départ | Volume observé |
 | Bornes des contrats `traffic.recommendations` et `signal.status` (durée de phase 1 à 600 s, plan de 2 à 8 phases) | Valeurs de départ (section 13), à remplacer par les règles de sécurité des feux | MS-12 |
 | Algorithme d'empreinte du mot de passe | Non choisi : la base impose seulement que `password_hash` soit une empreinte (commence par `$`) | BE-03 |

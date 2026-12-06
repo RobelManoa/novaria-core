@@ -11,11 +11,13 @@ Documentation complète, preuves et limites : [Rapports automatiques](../../docs
 | **Le planifier chaque semaine**, sans cron (rattrape un rapport manquant au démarrage) | `python3 scripts/dev/dev.py rpa-planifier` ou `make rpa-planifier` | `py -3 scripts/dev/dev.py rpa-planifier` |
 | Le planifier avec le système : ligne `cron` | `automation/rpa/planification/novaria-rapport.cron` (`crontab -e`) | — |
 | Le planifier avec le système : tâche Windows | — | `powershell -ExecutionPolicy Bypass -File automation\rpa\planification\installer-tache-windows.ps1` |
+| **Second processus** : rapport de dérive et d'alertes de courte durée (non planifié) | `python3 scripts/dev/dev.py rpa-report --type derive` | `py -3 scripts/dev/dev.py rpa-report --type derive` |
 | Tests | `python3 -m unittest discover -s automation/rpa/tests -t automation/rpa` | `py -3 -m unittest discover -s automation\rpa\tests -t automation\rpa` |
 
 | Fichier | Rôle |
 |---|---|
 | `rapport_hebdomadaire.robot` | la suite Robot Framework |
+| `rapport_derive.robot` | la suite du second processus : dérive (PSI) et alertes de courte durée, par API ([section 9](../../docs/03-donnees/rapports-automatiques.md)) |
 | `NovariaRapport.py` | bibliothèque : un mot-clé par étape |
 | `rapport/` | le travail, en bibliothèque standard : `periode`, `api`, `synthese`, `contenu`, `pdf`, `depot`, `chaine` (reprises), `notification`, `courriel`, `planificateur` |
 | `planification/` | la ligne `cron` et le script du Planificateur de tâches Windows |

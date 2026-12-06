@@ -3,7 +3,7 @@
 Une ADR (Architecture Decision Record, fiche de décision d'architecture) consigne **une décision**, le **problème** qui l'impose, les **options** étudiées, le **choix** et ses **conséquences**. Ce dossier est la preuve de l'issue DOC-04 et la référence des arbitrages techniques de Novaria Core, socle d'UrbanHub.
 
 Responsables : Daddy Luciano et Manoa Robel (relecture croisée).
-Dernière mise à jour : 03/12/2026 (reprise de `main` dans `dev-citoyen`, GES-13 : application citoyenne, ADR 030 et 031 ; données d'entraînement, ADR 032 ; exécution locale d'abord, ADR 023 à 028, relus contre le dépôt en DOC-11).
+Dernière mise à jour : 06/12/2026 (arbitrages du binôme : ADR 033 et 034, notes sur les ADR 011, 016, 017, 019 et 028) ; 03/12/2026 (reprise de `main` dans `dev-citoyen`, GES-13 : application citoyenne, ADR 030 et 031 ; données d'entraînement, ADR 032 ; exécution locale d'abord, ADR 023 à 028, relus contre le dépôt en DOC-11).
 
 ## Comment lire
 
@@ -25,6 +25,7 @@ flowchart TB
         A10[010 Hexagonale]
         A9[009 Événementiel + Kafka]
         A11[011 Temps réel et batch, Flink]
+        A33[033 Flux : consommateurs Python]
         A12[012 Validation et contrats, Zod]
     end
     subgraph DATA["Données et IA"]
@@ -34,6 +35,7 @@ flowchart TB
         A16[016 Big Data]
         A17[017 MLOps et MLSecOps]
         A19[019 RPA]
+        A34[034 MLflow, Kubeflow cible]
     end
     subgraph LOC["Exécution locale (20/10/2026)"]
         A23[023 Local d'abord]
@@ -87,6 +89,8 @@ flowchart TB
     A4 --> A18
     A5 --> A18
     A18 --> A17
+    A11 --> A33
+    A17 --> A34
     A18 --> A21
 ```
 
@@ -104,15 +108,15 @@ flowchart TB
 | [008](ADR-008-microservices.md) | Architecture en microservices (4 services) | Acceptée par le binôme | À demander (écart E-01) |
 | [009](ADR-009-bus-evenements.md) | Architecture événementielle et bus Apache Kafka | Acceptée sous condition | À demander (B-03) |
 | [010](ADR-010-architecture-hexagonale.md) | Architecture hexagonale pour les services à logique métier | Acceptée | Non requise |
-| [011](ADR-011-temps-reel-et-batch.md) | Temps réel (Flink) et batch, rejeu par le même code | Acceptée sous condition | À demander (B-03) |
+| [011](ADR-011-temps-reel-et-batch.md) | Temps réel (Flink) et batch, rejeu par le même code | Acceptée sous condition ; **remplacée en partie par 033** (06/12) | À demander (B-03) |
 | [012](ADR-012-validation-contrats-zod.md) | Validation et contrats : Pydantic, schémas JSON, Zod | Acceptée | Contrats à valider |
 | [013](ADR-013-integration-donnees.md) | Intégration des données : ingestion, ETL, qualité, rejeu | Acceptée | Jeu de données à valider |
 | [014](ADR-014-architecture-decisionnelle.md) | Architecture décisionnelle : étoile, indicateurs, CQRS | Acceptée | Indicateurs à valider |
 | [015](ADR-015-modeles-ia.md) | Modèles d'IA : la congestion d'abord, la prévision ensuite (réécrite le 20/10) | Proposée | À consigner (niveau ML) |
-| [016](ADR-016-big-data.md) | Big Data : prototype Spark, sans cluster Hadoop | Proposée | À demander (B-07) |
-| [017](ADR-017-mlops-mlsecops.md) | MLOps et MLSecOps | Proposée | À consigner (niveau MLOps) |
+| [016](ADR-016-big-data.md) | Big Data : prototype Spark, sans cluster Hadoop | Proposée ; note du 06/12 : sans Hadoop, décision du binôme | À demander (B-07) |
+| [017](ADR-017-mlops-mlsecops.md) | MLOps et MLSecOps | Proposée ; complétée par 034 | À consigner (niveau MLOps) |
 | [018](ADR-018-devsecops.md) | DevSecOps de bout en bout | Acceptée (étapes à ajouter planifiées) | À consigner |
-| [019](ADR-019-rpa-automatisation.md) | RPA : Robot Framework, rapport hebdomadaire | Proposée | À consigner (niveau RPA) |
+| [019](ADR-019-rpa-automatisation.md) | RPA : Robot Framework, rapport hebdomadaire | Proposée ; note du 06/12 : second processus proposé | À consigner (niveau RPA) |
 | [020](ADR-020-terraform.md) | Infrastructure as Code avec Terraform | Acceptée | À consigner |
 | [021](ADR-021-docker-deploiement.md) | Docker, images signées, déploiement du code, des données et des modèles | Acceptée (signature à ajouter) | À consigner (R-09) |
 | [022](ADR-022-hebergement-mongodb.md) | Hébergement de MongoDB sur AWS | Proposée ; essai différé par 023 | Non requise |
@@ -121,11 +125,13 @@ flowchart TB
 | [025](ADR-025-equivalents-locaux-des-services-aws.md) | Équivalents locaux des services AWS et adaptateurs remplaçables | Acceptée | Non requise |
 | [026](ADR-026-postes-de-travail-windows-et-linux.md) | Postes Windows et Linux : Docker et un lanceur Python commun | Acceptée | Non requise |
 | [027](ADR-027-jeux-de-donnees-et-provenance.md) | Jeux de données et provenance : simulateur Python d'abord | Proposée | À demander (jeu de données) |
-| [028](ADR-028-etats-de-congestion-et-alertes.md) | États de congestion, hystérésis et alertes par épisode | Proposée (seuils de départ) | À demander (indicateurs) |
+| [028](ADR-028-etats-de-congestion-et-alertes.md) | États de congestion, hystérésis et alertes par épisode | Proposée (seuils fixes, plateaux mesurés le 06/12) | À demander (indicateurs) |
 | [029](ADR-029-passerelle-et-authentification.md) | Passerelle d'API : le jeton et le rôle sont contrôlés avant tout service | Proposée | Non demandée |
 | [030](ADR-030-application-citoyenne-perimetre-et-acces.md) | Application citoyenne : un usager sans compte, en lecture seule, par des routes publiques à liste blanche | Proposée | À demander (C-08) |
 | [031](ADR-031-application-citoyenne-v2-mes-trajets.md) | Application citoyenne v2 : « mes trajets », une décision de départ, la tendance et la cause confirmée | Proposée | Sans objet |
 | [032](ADR-032-donnees-d-entrainement-et-reseau-extensible.md) | Données d'entraînement : campagnes du simulateur, METR-LA intégré en local, réseau extensible, modèles servis et expliqués | Proposée | Non demandée |
+| [033](ADR-033-flux-consommateurs-python-flink-prototype-isole.md) | Flux : Kafka et consommateurs Python en service, Flink en prototype isolé | Acceptée par le binôme | À demander (point 5 de GES-06) |
+| [034](ADR-034-mlops-suivi-des-essais-mlflow-kubeflow-cible.md) | MLOps : suivi des essais avec MLflow, Kubeflow en cible documentée | Proposée | Demande orale à confirmer par écrit |
 
 Vocabulaire des statuts : **Acceptée** (décidée) · **Acceptée sous condition** (décidée, avec une porte de sortie datée) · **Proposée** (analysée, confirmation attendue) · **À décider** (décision ouverte) · **Remplacée par ADR-XXX**.
 

@@ -3,7 +3,7 @@
 | Champ | Valeur |
 |---|---|
 | Date | 17/10/2026 |
-| Statut | Proposée |
+| Statut | Proposée ; complétée le 06/12/2026 par [ADR-034](ADR-034-mlops-suivi-des-essais-mlflow-kubeflow-cible.md) (MLflow en vue de comparaison, Kubeflow en cible documentée) |
 | Décideurs | Manoa Robel (responsable de l'intelligence artificielle), Daddy Luciano (relecture) |
 | Validation du professeur | À consigner (niveau MLOps, point 1 de GES-06) |
 | Issues liées | IA-04, IA-05, IA-06, DAT-02, CLD-09, CLD-19 |
@@ -11,6 +11,8 @@
 | S'appuie sur | [ADR-015](ADR-015-modeles-ia.md), [ADR-018](ADR-018-devsecops.md) |
 
 > **Mise à jour du 20/10/2026 ([ADR-023](ADR-023-execution-locale-d-abord.md)).** L'entraînement et le registre de modèles s'exécutent en local (scripts scikit-learn, registre dans MongoDB `model_runs`, stockage dans un dossier). SageMaker, S3 (Simple Storage Service) et CloudWatch sont documentés, non exécutés ([ADR-025](ADR-025-equivalents-locaux-des-services-aws.md)).
+
+> **Mise à jour du 06/12/2026 ([ADR-034](ADR-034-mlops-suivi-des-essais-mlflow-kubeflow-cible.md)).** La condition de réexamen « plus de deux modèles » est remplie (règle de seuils, régression logistique, HistGradientBoosting, persistance, réseau GRU). MLflow s'ajoute comme **vue** alimentée depuis `model_runs`, qui reste la source de vérité. Kubeflow (Kubernetes requis) n'est pas déployé : cible documentée.
 
 ## 1. Problème
 
