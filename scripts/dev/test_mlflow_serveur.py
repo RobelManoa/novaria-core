@@ -176,6 +176,16 @@ class Commande(unittest.TestCase):
         with self.assertRaises(SystemExit):
             dev.build_parser().parse_args(["mlflow", "supprimer"])
 
+    def test_ml_registre_accepte_les_commandes_documentees(self):
+        """Les commandes que `ml/mlops/README.md` et `ml/registry/README.md` donnent doivent passer l'analyse de dev.py."""
+        import dev
+
+        for commande in ("exporter-mlflow", "mettre-en-service-prevision", "retablir-prevision", "lignee", "lister"):
+            with self.subTest(commande=commande):
+                self.assertEqual(dev.build_parser().parse_args(["ml-registre", commande]).commande, commande)
+        for commande in dev.ML_REGISTRE_COMMANDES:  # et la CLI du registre les connaît toutes
+            self.assertIn(commande, (RACINE / "ml" / "src" / "registre" / "__main__.py").read_text(encoding="utf-8"), commande)
+
 
 if __name__ == "__main__":
     unittest.main()

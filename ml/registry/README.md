@@ -107,6 +107,9 @@ Prérequis : `ml-env` (pymongo et scikit-learn, empreintes exigées) et, pour Mo
 | Charger le modèle comme le ferait le service | `make ml-registre C=charger` | `py -3 scripts/dev/dev.py ml-registre charger` |
 | Copier les runs vers MLflow (vue de comparaison, [ADR-034](../../docs/01-architecture/adr/ADR-034-mlops-suivi-des-essais-mlflow-kubeflow-cible.md) ; [mode d'emploi](../mlops/README.md)) | `make ml-registre C=exporter-mlflow` (après `python3 scripts/dev/dev.py mlflow up`) | `py -3 scripts/dev/dev.py ml-registre exporter-mlflow` (après `py -3 scripts/dev/dev.py mlflow up`) |
 | Enregistrer le **réseau de prévision** réentraîné (IA-16) : sans le mettre en service, sans lire le test ; voir la section 6 | `cd ml/src && ../.venv/bin/python -m prevision.enregistrer_reseau --etat <reseau-metr-la-etat.npz> --journal <reseau-metr-la-apprentissage.json>` | `cd ml\src ; ..\.venv\Scripts\python.exe -m prevision.enregistrer_reseau --etat <reseau-metr-la-etat.npz> --journal <reseau-metr-la-apprentissage.json>` |
+| **Plan** de mise en service du réseau au service de l'API (n'écrit rien) | `python3 scripts/dev/dev.py ml-registre mettre-en-service-prevision <run>` | `py -3 scripts/dev/dev.py ml-registre mettre-en-service-prevision <run>` |
+| Mise en service **effective** (copie octet pour octet ; refusée s'il y a des avertissements, sauf accord) | `python3 scripts/dev/dev.py ml-registre mettre-en-service-prevision <run> --appliquer [--accepter-les-avertissements]` | `py -3 scripts/dev/dev.py ml-registre mettre-en-service-prevision <run> --appliquer [--accepter-les-avertissements]` |
+| Retour arrière (remet le fichier précédent, ou retire le fichier) | `python3 scripts/dev/dev.py ml-registre retablir-prevision` | `py -3 scripts/dev/dev.py ml-registre retablir-prevision` |
 | Tests contre un **MongoDB jetable** (Docker ; supprimé ensuite) | `make ml-registre-essai` | `py -3 scripts/dev/dev.py ml-registre-essai` |
 | Tests sans MongoDB | `ml/.venv/bin/python -m unittest discover -s ml/tests -t ml -p "test_registre.py"` | `ml\.venv\Scripts\python.exe -m unittest discover -s ml\tests -t ml -p "test_registre.py"` |
 
@@ -150,5 +153,30 @@ Le réseau spatio-temporel d'IA-16 a été **réentraîné le 06/12/2026** (10 �
 | Pas en service | le pointeur `en-service.json` n'est pas écrit, `prevision-metr-la-reseau.json` (le fichier que sert l'API) n'est pas écrit : l'API de prévision et la règle de seuils ne changent pas. `registre en-service` dit toujours « aucun modèle enregistré » |
 | Lignée | vérifiée avec `--jeu` : empreinte du fichier, manifeste, révision Git, empreinte SHA-256 de METR-LA recalculée ; 0 écart, 0 avertissement |
 | Garde du code | `promouvoir(..., en_service=False)` ; un réseau ne devient jamais le classificateur en service, un classificateur ne se promeut pas hors service |
-| Non fait | le mettre en service dans l'API (copier le fichier sous `prevision-metr-la-reseau.json`) : c'est une décision à part, et le test devrait être relu ou l'écart dit |
+| Mise en service dans l'API | **préparée, non faite** : voir la section 9 |
+
+## 9. Mise en service dans l'API de prévision : préparée, non faite (06/12/2026)
+
+L'API lit `var/models/prevision-metr-la-reseau.json` (monté en lecture seule dans le conteneur `traitement`) ; **ce fichier n'existe pas aujourd'hui** : l'API répond « aucun modèle entraîné » pour METR-LA. Le plan du réseau enregistré, calculé sans rien écrire sur la vraie pile :
+
+| Point | Résultat du plan réel |
+|---|---|
+| Lignée | 0 écart ; empreinte du fichier = celle de `model_runs` |
+| Ce que l'API afficherait | `file_sha256 = 35daf2169193ae96…`, celui de `model_runs` (la copie est octet pour octet) |
+| **Avertissement 1** | la fiche n'a aucun score de test : le tableau « erreur sur la période de test » du front-end serait **vide** |
+| **Avertissement 2** | le front-end écrit en dur « jugé sur la période de test (dates) » : **inexact** pour ce modèle, dont le test n'a pas été lu |
+| Avertissements 3 et 4 | pas de date d'entraînement (« date non communiquée »), pas de liste de variables (section vide) |
+
+`mettre-en-service-prevision --appliquer` refuse tant que ces avertissements ne sont pas acceptés (`--accepter-les-avertissements`) : la copie est atomique, garde le fichier précédent, et `retablir-prevision` revient en arrière. Aucun redémarrage n'est nécessaire (l'API relit le fichier quand il change).
+
+**Décision à prendre avant d'appliquer** (aucune n'est prise) :
+
+| Option | Effet | Coût |
+|---|---|---|
+| A. Servir tel quel, en connaissance de cause | l'écran affiche un modèle sans erreur de test et une phrase inexacte | une phrase fausse affichée : déconseillé |
+| B. Adapter le front-end : sans score de test, afficher « erreur sur la validation » et ne pas dire « jugé sur le test » ; l'API expose une section `validation` | l'écran est vrai | code front-end et API, types générés, tests |
+| C. Relire le test (4ᵉ lecture) pour ce modèle et réenregistrer une fiche complète | l'écran garde son texte | le test de METR-LA n'est plus un test : l'écart est à dire |
+| D. Ne pas servir ce modèle | l'API reste comme avant | aucun |
+
+Pour une fiche plus complète sans relire le test (date d'entraînement, variables), il faut **réenregistrer** le même réseau : le fichier enregistré est immuable.
 

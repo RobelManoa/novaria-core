@@ -72,3 +72,7 @@ Limite de la preuve : la page n'a pas été rouverte dans un navigateur après c
 
 Le modèle est lu dans `MODELS_DIR` (dossier monté en **lecture seule**, jamais copié dans l'image). Preuves : `services/traitement/tests/unit/test_speed_forecasts.py` (17 tests), `tests/contract/test_speed_networks_contract.py` (contrat, bornes, 401, 404, 422, 503), essai de bout en bout avec une vraie base : 207 capteurs, 1 924 971 mesures chargées en 1 min 42 s, 150 ms par requête, gain mesuré à travers l'API de 22,7 / 22,1 / 26,9 % (68 instants de la période de test) ; **essai sur la pile complète** (passerelle, front-end, navigateur, matrice d'accès) : [résultats](../../ml/evaluation/prevision-reseau.md), section 7.
 
+## 6. Mettre au service un modèle enregistré (préparé le 06/12/2026, non fait)
+
+Le réseau de prévision réentraîné le 06/12/2026 est enregistré dans `model_runs` mais **n'est pas servi** : `var/models/prevision-metr-la-reseau.json` n'existe pas, l'API répond « aucun modèle entraîné ». `python3 scripts/dev/dev.py ml-registre mettre-en-service-prevision <run>` (Windows : `py -3 scripts/dev/dev.py ml-registre mettre-en-service-prevision <run>`) montre ce qui serait copié et ce que l'API et le front-end afficheraient, sans rien écrire. Le plan réel relève **quatre avertissements**, dont une phrase du front-end (« jugé sur la période de test ») inexacte pour un modèle dont le test n'a pas été lu. Détail, options et retour arrière : [registre des modèles](../../ml/registry/README.md), section 9.
+

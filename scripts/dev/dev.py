@@ -538,7 +538,7 @@ def cmd_ml_prevision(args: argparse.Namespace) -> int:
 
 # --------------------------------------------------------------------------- registre des modèles (IA-04)
 ML_REGISTRE = ROOT / "ml" / "src" / "registre_cli.py"
-ML_REGISTRE_COMMANDES = ("importer-ia03", "lister", "en-service", "lignee", "charger")
+ML_REGISTRE_COMMANDES = ("importer-ia03", "lister", "en-service", "lignee", "charger", "exporter-mlflow", "mettre-en-service-prevision", "retablir-prevision")
 
 
 def cmd_ml_registre(args: argparse.Namespace) -> int:
@@ -1995,7 +1995,7 @@ def build_parser() -> argparse.ArgumentParser:
     sumo.add_argument("--pile", action="store_true", help="rejouer : publier aussi sur la collecte (la pile doit tourner : dev.py up)")
     prevision = add("ml-prevision", cmd_ml_prevision, "prévision de vitesse (IA-10) : telecharger et verifier METR-LA (empreinte SHA-256, sans ml-env), evaluer (environ 5 minutes ; nécessite ml-env)")
     prevision.add_argument("etape", choices=ML_PREVISION_ETAPES, help="telecharger : metr-la.h5 (57 Mo) ; verifier : taille et SHA-256 ; evaluer : ml/evaluation/prevision*.{json,md}")
-    registre = add("ml-registre", cmd_ml_registre, "registre des modèles (IA-04) : importer-ia03, lister, en-service, lignee <run> [--jeu], charger, exporter-mlflow [--adresse] ; nécessite la pile (db-up) et ml-env")
+    registre = add("ml-registre", cmd_ml_registre, "registre des modèles (IA-04) : importer-ia03, lister, en-service, lignee <run> [--jeu], charger, exporter-mlflow [--adresse], mettre-en-service-prevision <run> [--appliquer], retablir-prevision ; nécessite la pile (db-up) et ml-env")
     registre.add_argument("commande", choices=ML_REGISTRE_COMMANDES)
     registre.add_argument("options", nargs=argparse.REMAINDER, help="arguments de la commande (lignee <run> --jeu)")
     mlflow = add("mlflow", cmd_mlflow, "serveur de suivi MLflow local (ADR-034, 127.0.0.1:5000) : up (mots de passe dans .env, image ml/mlops), down, etat, essai (droits des trois comptes) ; nécessite Docker")
