@@ -47,6 +47,22 @@ META = {
 }
 
 
+# Un modèle dont le test n'a pas été lu : la fiche ne porte que la validation
+# (le réseau enregistré le 06/12/2026 est de cette forme).
+META_VALIDATION = {
+    **{
+        nom: valeur
+        for nom, valeur in META.items()
+        if nom not in ("test", "entraine_le", "variables")
+    },
+    "validation": {
+        "epoque_retenue": 10,
+        "mae_par_horizon": [2.166, 2.432, 2.603, 2.75, 2.861, 2.976],
+        "gain_5_15_30": [0.203, 0.223, 0.258],
+    },
+}
+
+
 def model_bytes(sensors=None, meta=None, seed=1) -> bytes:
     sensors = sensors or SENSORS
     n = len(sensors)

@@ -17,6 +17,7 @@ inventé.
 
 import hashlib
 import json
+import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -213,6 +214,44 @@ class SpeedForecastService:
         return ForecastResult(
             network, loaded, last, horizon_min, items, len(in_network) - len(index)
         )
+
+
+# (horizon en minutes, rang dans `mae_par_horizon`, rang dans `gain_5_15_30`) :
+# les trois horizons dont le gain est écrit.
+VALIDATION_HORIZONS = ((5, 0, 0), (15, 2, 1), (30, 5, 2))
+
+
+def validation_scores(meta: dict) -> dict[str, dict[str, float]]:
+    """Les erreurs de **validation** de `meta["validation"]`, pour un modèle au test non lu.
+
+    La fiche garde, par horizon, l'erreur du modèle et le gain sur la persistance ; l'erreur de
+    la persistance s'en déduit (gain = 1 − erreur du modèle / erreur de la persistance). Rien
+    n'est rendu pour un horizon dont les valeurs manquent ou sont absurdes : on n'invente pas
+    un score. Sans section `validation`, le résultat est vide.
+    """
+    validation = meta.get("validation")
+    if not isinstance(validation, dict):
+        return {}
+    erreurs, gains = validation.get("mae_par_horizon"), validation.get("gain_5_15_30")
+    if not isinstance(erreurs, list) or not isinstance(gains, list):
+        return {}
+    scores: dict[str, dict[str, float]] = {}
+    for minutes, rang_erreur, rang_gain in VALIDATION_HORIZONS:
+        if rang_erreur >= len(erreurs) or rang_gain >= len(gains):
+            continue
+        erreur, gain = erreurs[rang_erreur], gains[rang_gain]
+        valide = all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+            for v in (erreur, gain)
+        )
+        if not valide or erreur <= 0 or gain >= 1:
+            continue
+        scores[str(minutes)] = {
+            "mae_model_mph": float(erreur),
+            "mae_persistence_mph": float(erreur) / (1 - float(gain)),
+            "gain": float(gain),
+        }
+    return scores
 
 
 def card(loaded: LoadedModel) -> dict:

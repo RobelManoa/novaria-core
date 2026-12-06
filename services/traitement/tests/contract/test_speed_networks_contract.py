@@ -14,7 +14,7 @@ from app.models import Role
 from app.services.speed_forecasts import SpeedForecastService
 from tests.fakes import bearer
 from tests.openapi_checks import PROBLEM, TRAITEMENT, check, schema
-from tests.speed_data import T0, FakeSpeedRepository, model_bytes
+from tests.speed_data import META_VALIDATION, T0, FakeSpeedRepository, model_bytes
 
 NETWORKS = "/api/v1/speed-networks"
 FORECASTS = NETWORKS + "/metr-la/forecasts"
@@ -85,6 +85,28 @@ def test_the_listing_is_valid_and_carries_the_model_card(client, viewer, with_mo
     assert network["model"]["kind"] == "MODEL" and network["model_problem"] is None
     assert network["model"]["test"]["15"]["gain"] == 0.17
     assert network["coverage"]["sensors"] == 4
+
+
+def test_a_model_whose_test_was_not_read_carries_its_validation_scores_and_no_test(
+    client, viewer, tmp_path
+):
+    (tmp_path / "prevision-metr-la-reseau.json").write_bytes(model_bytes(meta=META_VALIDATION))
+    app.dependency_overrides[get_speed_service] = lambda: SpeedForecastService(
+        FakeSpeedRepository(), tmp_path
+    )
+    [network] = get(client, viewer, NETWORKS).json()["items"]
+    check(network, schema("SpeedNetwork", "traitement"))
+    carte = network["model"]
+    assert carte["test"] == {}, "aucun score de test n'est inventé"
+    assert sorted(carte["validation"]) == ["15", "30", "5"]
+    assert carte["validation"]["15"]["gain"] == 0.223
+    assert carte["periods"]["test"]["steps"] == 50, "les dates de test restent dans la fiche"
+    assert carte["trained_at"] is None and carte["variables"] == []
+
+
+def test_a_model_with_a_test_has_an_empty_validation_section(client, viewer, with_model):
+    [network] = get(client, viewer, NETWORKS).json()["items"]
+    assert network["model"]["validation"] == {}
 
 
 def test_the_listing_without_a_model_says_why(client, viewer, without_model):

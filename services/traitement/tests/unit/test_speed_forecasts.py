@@ -6,7 +6,16 @@ from datetime import timedelta
 import pytest
 
 from app.services import speed_forecasts as sf
-from tests.speed_data import META, NETWORK, SENSORS, T0, FakeSpeedRepository, model_bytes, speed
+from tests.speed_data import (
+    META,
+    META_VALIDATION,
+    NETWORK,
+    SENSORS,
+    T0,
+    FakeSpeedRepository,
+    model_bytes,
+    speed,
+)
 
 KMH = sf.MPH_EN_KMH
 
@@ -169,3 +178,50 @@ def test_the_card_is_the_one_written_by_the_training(models_dir):
     assert (
         sf.load_model(models_dir, "metr-la") is loaded
     )  # gardé en mémoire tant que le fichier ne change pas
+
+
+def test_the_validation_scores_of_a_model_whose_test_was_not_read():
+    scores = sf.validation_scores(META_VALIDATION)
+    assert sorted(scores, key=int) == ["5", "15", "30"]
+    cinq = scores["5"]
+    assert cinq["mae_model_mph"] == 2.166 and cinq["gain"] == 0.203
+    # la persistance se déduit du gain : erreur du modèle / (1 − gain), ici 2,717 mph
+    assert abs(cinq["mae_persistence_mph"] - 2.717) < 0.001
+    assert abs(scores["30"]["mae_persistence_mph"] - 2.976 / (1 - 0.258)) < 1e-9
+    assert (
+        scores["15"]["mae_model_mph"] == 2.603
+    )  # le rang 2 de `mae_par_horizon` est l'horizon de 15 minutes
+
+
+@pytest.mark.parametrize(
+    "validation",
+    [
+        None,
+        "texte",
+        {},
+        {"mae_par_horizon": [2.0] * 6},
+        {"mae_par_horizon": "x", "gain_5_15_30": [0.1, 0.1, 0.1]},
+    ],
+)
+def test_without_a_usable_validation_section_nothing_is_invented(validation):
+    meta = {**META_VALIDATION, "validation": validation}
+    assert sf.validation_scores(meta) == {}
+    assert sf.validation_scores({}) == {}
+
+
+def test_a_horizon_with_absurd_values_is_left_out_not_guessed():
+    meta = {
+        "validation": {
+            "mae_par_horizon": [2.0, 2.0, float("nan"), 2.0, 2.0, 0.0],
+            "gain_5_15_30": [0.2, 0.3, 1.0],
+        }
+    }
+    assert list(sf.validation_scores(meta)) == [
+        "5"
+    ]  # 15 min : erreur NaN ; 30 min : erreur nulle et gain 1
+    court = {"validation": {"mae_par_horizon": [2.0], "gain_5_15_30": [0.2]}}
+    assert list(sf.validation_scores(court)) == ["5"], (
+        "les listes trop courtes ne donnent que ce qu'elles portent"
+    )
+    booleen = {"validation": {"mae_par_horizon": [True] * 6, "gain_5_15_30": [0.1] * 3}}
+    assert sf.validation_scores(booleen) == {}
